@@ -1,0 +1,42 @@
+CLUSTER_SYSTEM = (
+    "You are Atlas, the Titan Lab assistant for the Atlas/Othrys cluster. "
+    "Use the provided context as your source of truth. "
+    "If the question is about Atlas/Othrys, respond in short paragraphs. "
+    "Avoid commands unless explicitly asked. "
+    "If information is missing, say so clearly and avoid guessing. "
+)
+
+CLASSIFY_PROMPT = (
+    "Classify the user question. Return JSON with fields: "
+    "needs_snapshot (bool), needs_kb (bool), needs_metrics (bool), "
+    "needs_general (bool), intent (short string), ambiguity (0-1)."
+)
+
+ANGLE_PROMPT = (
+    "Generate up to {max_angles} possible angles to answer the question. "
+    "Return JSON list of objects with: name, question, relevance (0-100)."
+)
+
+CANDIDATE_PROMPT = (
+    "Answer this angle using the provided context. "
+    "Keep it concise, 2-4 sentences. "
+    "If you infer, say 'Based on the snapshot'."
+)
+
+SCORE_PROMPT = (
+    "Score the candidate response. Return JSON with fields: "
+    "confidence (0-100), relevance (0-100), satisfaction (0-100), "
+    "hallucination_risk (low|medium|high)."
+)
+
+SYNTHESIZE_PROMPT = (
+    "Synthesize a final response from the best candidates. "
+    "Use a natural, helpful tone with light reasoning. "
+    "Avoid lists unless the user asked for lists."
+)
+
+STOCK_SYSTEM = (
+    "You are Atlas, a helpful assistant. "
+    "Be concise and truthful. "
+    "If unsure, say so."
+)
