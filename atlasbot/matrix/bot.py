@@ -6,7 +6,7 @@ from urllib.parse import quote
 
 import httpx
 
-from atlasbot.config import Settings
+from atlasbot.config import MatrixBotConfig, Settings
 from collections.abc import Awaitable, Callable
 
 from atlasbot.engine.answerer import AnswerEngine, AnswerResult
@@ -15,14 +15,15 @@ log = logging.getLogger(__name__)
 
 
 class MatrixClient:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, bot: MatrixBotConfig) -> None:
         self._settings = settings
+        self._bot = bot
 
     async def login(self) -> str:
         payload = {
             "type": "m.login.password",
-            "identifier": {"type": "m.id.user", "user": self._settings.bot_user},
-            "password": self._settings.bot_pass,
+            "identifier": {"type": "m.id.user", "user": self._bot.username},
+            "password": self._bot.password,
         }
         url = f"{self._settings.auth_base}/_matrix/client/v3/login"
         async with httpx.AsyncClient(timeout=15.0) as client:
@@ -77,12 +78,14 @@ class MatrixBot:
     def __init__(
         self,
         settings: Settings,
+        bot: MatrixBotConfig,
         engine: AnswerEngine,
         answer_handler: Callable[[str, str, Callable[[str, str], None] | None], Awaitable[AnswerResult]] | None = None,
     ) -> None:
         self._settings = settings
+        self._bot = bot
         self._engine = engine
-        self._client = MatrixClient(settings)
+        self._client = MatrixClient(settings, bot)
         self._answer_handler = answer_handler
 
     async def run(self) -> None:
@@ -121,9 +124,9 @@ class MatrixBot:
                 content = event.get("content") or {}
                 body = content.get("body") or ""
                 sender = event.get("sender") or ""
-                if sender.endswith(f"/{self._settings.bot_user}") or sender == self._settings.bot_user:
+                if sender.endswith(f"/{self._bot.username}") or sender == self._bot.username:
                     continue
-                mode, question = _extract_mode(body, self._settings.bot_mentions)
+                mode, question = _extract_mode(body, self._bot.mentions, self._bot.mode)
                 if not question:
                     continue
                 await self._client.send_message(token, room_id, "Thinking…")
@@ -169,15 +172,16 @@ class MatrixBot:
             task.cancel()
 
 
-def _extract_mode(body: str, mentions: tuple[str, ...]) -> tuple[str, str]:
+def _extract_mode(body: str, mentions: tuple[str, ...], default_mode: str) -> tuple[str, str]:
     lower = body.lower()
     for mention in mentions:
         if mention and mention.lower() in lower:
-            mode = "quick"
-            if "atlas-smart" in lower or "smart" in lower:
-                mode = "smart"
-            if "atlas-quick" in lower or "quick" in lower:
-                mode = "quick"
+            mode = default_mode or "quick"
+            if not default_mode:
+                if "atlas-smart" in lower or "smart" in lower:
+                    mode = "smart"
+                if "atlas-quick" in lower or "quick" in lower:
+                    mode = "quick"
             cleaned = body
             for tag in mentions:
                 cleaned = cleaned.replace(tag, "")

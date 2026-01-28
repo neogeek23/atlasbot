@@ -32,7 +32,8 @@ SCORE_PROMPT = (
 SYNTHESIZE_PROMPT = (
     "Synthesize a final response from the best candidates. "
     "Use a natural, helpful tone with light reasoning. "
-    "Avoid lists unless the user asked for lists."
+    "Avoid lists unless the user asked for lists. "
+    "Do not include confidence scores or evaluation metadata."
 )
 
 STOCK_SYSTEM = (

@@ -31,6 +31,7 @@ class Settings:
     room_alias: str
     server_name: str
     bot_mentions: tuple[str, ...]
+    matrix_bots: tuple["MatrixBotConfig", ...]
 
     ollama_url: str
     ollama_model: str
@@ -64,6 +65,37 @@ class Settings:
     smart_max_candidates: int
 
 
+@dataclass(frozen=True)
+class MatrixBotConfig:
+    username: str
+    password: str
+    mentions: tuple[str, ...]
+    mode: str
+
+
+def _load_matrix_bots(bot_mentions: tuple[str, ...]) -> tuple[MatrixBotConfig, ...]:
+    bots: list[MatrixBotConfig] = []
+    quick_user = os.getenv("BOT_USER_QUICK", "").strip()
+    quick_pass = os.getenv("BOT_PASS_QUICK", "").strip()
+    if quick_user and quick_pass:
+        bots.append(MatrixBotConfig(quick_user, quick_pass, (quick_user,), "quick"))
+
+    smart_user = os.getenv("BOT_USER_SMART", "").strip()
+    smart_pass = os.getenv("BOT_PASS_SMART", "").strip()
+    if smart_user and smart_pass:
+        bots.append(MatrixBotConfig(smart_user, smart_pass, (smart_user,), "smart"))
+
+    if bots:
+        return tuple(bots)
+
+    legacy_user = os.getenv("BOT_USER", "").strip()
+    legacy_pass = os.getenv("BOT_PASS", "").strip()
+    if legacy_user and legacy_pass:
+        mentions = bot_mentions or (legacy_user,)
+        bots.append(MatrixBotConfig(legacy_user, legacy_pass, mentions, ""))
+    return tuple(bots)
+
+
 
 def load_settings() -> Settings:
     bot_mentions = tuple(
@@ -73,6 +105,7 @@ def load_settings() -> Settings:
             if item.strip()
         ]
     )
+    matrix_bots = _load_matrix_bots(bot_mentions)
     return Settings(
         matrix_base=os.getenv("MATRIX_BASE", "http://othrys-synapse-matrix-synapse:8008"),
         auth_base=os.getenv("AUTH_BASE", "http://matrix-authentication-service:8080"),
@@ -81,6 +114,7 @@ def load_settings() -> Settings:
         room_alias=os.getenv("ROOM_ALIAS", "#othrys:live.bstein.dev"),
         server_name=os.getenv("MATRIX_SERVER_NAME", "live.bstein.dev"),
         bot_mentions=bot_mentions,
+        matrix_bots=matrix_bots,
         ollama_url=os.getenv("OLLAMA_URL", "http://ollama.ai.svc.cluster.local:11434"),
         ollama_model=os.getenv("OLLAMA_MODEL", "qwen2.5:14b-instruct"),
         ollama_model_fast=os.getenv("ATLASBOT_MODEL_FAST", "qwen2.5:14b-instruct"),

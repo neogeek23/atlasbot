@@ -25,6 +25,7 @@ def _settings() -> Settings:
         room_alias="",
         server_name="",
         bot_mentions=(),
+        matrix_bots=(),
         ollama_url="",
         ollama_model="base",
         ollama_model_fast="fast",

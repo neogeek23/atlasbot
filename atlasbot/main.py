@@ -47,8 +47,8 @@ async def main() -> None:
     server = uvicorn.Server(uvicorn.Config(api.app, host="0.0.0.0", port=settings.http_port, log_level="info"))
 
     tasks = []
-    if settings.bot_user and settings.bot_pass:
-        tasks.append(asyncio.create_task(MatrixBot(settings, engine, answer_handler).run()))
+    for bot in settings.matrix_bots:
+        tasks.append(asyncio.create_task(MatrixBot(settings, bot, engine, answer_handler).run()))
 
     tasks.append(asyncio.create_task(server.serve()))
     await asyncio.gather(*tasks)
