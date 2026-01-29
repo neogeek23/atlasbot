@@ -85,7 +85,7 @@ class AnswerEngine:
         )
         if observer:
             observer("candidates", "drafting answers")
-        candidates = await self._candidates(question, angles, base_context, mode)
+        candidates = await self._candidates(question, angles, base_context, classify, mode)
         log.info(
             "atlasbot_candidates",
             extra={"extra": {"mode": mode, "count": len(candidates)}},
@@ -131,6 +131,9 @@ class AnswerEngine:
         angles = _parse_json_list(raw)
         if not angles:
             return [{"name": "primary", "question": question, "relevance": 100}]
+        if classify.get("answer_style") == "insightful":
+            if not any("implication" in (a.get("name") or "").lower() for a in angles):
+                angles.append({"name": "implications", "question": f"What are the implications of the data for: {question}", "relevance": 85})
         return angles[:max_angles]
 
     async def _candidates(
@@ -138,6 +141,7 @@ class AnswerEngine:
         question: str,
         angles: list[dict[str, Any]],
         context: str,
+        classify: dict[str, Any],
         mode: str,
     ) -> list[dict[str, Any]]:
         limit = _candidates_limit(self._settings, mode)
@@ -147,6 +151,8 @@ class AnswerEngine:
         for angle in selected:
             angle_q = angle.get("question") or question
             prompt = prompts.CANDIDATE_PROMPT + "\nQuestion: " + angle_q
+            if classify.get("answer_style"):
+                prompt += f"\nAnswerStyle: {classify.get('answer_style')}"
             messages = build_messages(prompts.CLUSTER_SYSTEM, prompt, context=context)
             tasks.append(self._llm.chat(messages, model=model))
         replies = await asyncio.gather(*tasks)
@@ -203,7 +209,12 @@ class AnswerEngine:
         messages = build_messages(prompts.CLUSTER_SYSTEM, prompt, context=context)
         model = _synthesis_model(self._settings, mode)
         reply = await self._llm.chat(messages, model=model)
-        return reply
+        needs_refine = _needs_refine(reply, classify)
+        if not needs_refine:
+            return reply
+        refine_prompt = prompts.REFINE_PROMPT + "\nQuestion: " + question + "\nDraft: " + reply
+        refine_messages = build_messages(prompts.CLUSTER_SYSTEM, refine_prompt, context=context)
+        return await self._llm.chat(refine_messages, model=model)
 
 
 def _join_context(parts: list[str]) -> str:
@@ -259,6 +270,19 @@ def _parse_json_block(text: str, *, fallback: dict[str, Any]) -> dict[str, Any]:
     if match:
         return parse_json(match.group(0), fallback=fallback)
     return parse_json(raw, fallback=fallback)
+
+
+def _needs_refine(reply: str, classify: dict[str, Any]) -> bool:
+    if not reply:
+        return False
+    style = classify.get("answer_style") if isinstance(classify, dict) else None
+    if style != "insightful":
+        return False
+    metric_markers = ["cpu", "ram", "pods", "connections", "%"]
+    lower = reply.lower()
+    metric_hits = sum(1 for m in metric_markers if m in lower)
+    sentence_count = reply.count(".") + reply.count("!") + reply.count("?")
+    return metric_hits >= 2 and sentence_count <= 2
 
 
 def _parse_json_list(text: str) -> list[dict[str, Any]]:

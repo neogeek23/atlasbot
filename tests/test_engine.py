@@ -30,6 +30,7 @@ def _settings() -> Settings:
         ollama_model="base",
         ollama_model_fast="fast",
         ollama_model_smart="smart",
+        ollama_model_genius="genius",
         ollama_fallback_model="",
         ollama_timeout_sec=1.0,
         ollama_retries=0,
@@ -49,8 +50,10 @@ def _settings() -> Settings:
         nats_result_bucket="",
         fast_max_angles=1,
         smart_max_angles=1,
+        genius_max_angles=1,
         fast_max_candidates=1,
         smart_max_candidates=1,
+        genius_max_candidates=1,
     )
 
 
