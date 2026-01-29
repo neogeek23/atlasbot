@@ -29,19 +29,24 @@ async def main() -> None:
 
     engine = _build_engine(settings)
 
-    async def handler(payload: dict[str, str]) -> dict[str, object]:
-        result = await engine.answer(payload.get("question", ""), mode=payload.get("mode", "quick"))
+    async def handler(payload: dict[str, object]) -> dict[str, object]:
+        history = payload.get("history") if isinstance(payload, dict) else None
+        result = await engine.answer(
+            str(payload.get("question", "") or ""),
+            mode=str(payload.get("mode", "quick") or "quick"),
+            history=history if isinstance(history, list) else None,
+        )
         return {"reply": result.reply, "scores": result.scores.__dict__}
 
     queue = QueueManager(settings, handler)
     await queue.start()
 
-    async def answer_handler(question: str, mode: str, observer=None) -> AnswerResult:
+    async def answer_handler(question: str, mode: str, history=None, observer=None) -> AnswerResult:
         if settings.queue_enabled:
-            payload = await queue.submit({"question": question, "mode": mode})
+            payload = await queue.submit({"question": question, "mode": mode, "history": history or []})
             reply = payload.get("reply", "") if isinstance(payload, dict) else ""
             return AnswerResult(reply=reply or "", scores=result_scores(payload), meta={"mode": mode})
-        return await engine.answer(question, mode=mode, observer=observer)
+        return await engine.answer(question, mode=mode, history=history, observer=observer)
 
     api = Api(settings, answer_handler)
     server = uvicorn.Server(uvicorn.Config(api.app, host="0.0.0.0", port=settings.http_port, log_level="info"))

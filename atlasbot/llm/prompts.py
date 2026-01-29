@@ -12,7 +12,8 @@ CLUSTER_SYSTEM = (
 CLASSIFY_PROMPT = (
     "Classify the user question. Return JSON with fields: "
     "needs_snapshot (bool), needs_kb (bool), needs_metrics (bool), "
-    "needs_general (bool), intent (short string), ambiguity (0-1)."
+    "needs_general (bool), intent (short string), ambiguity (0-1), "
+    "answer_style (direct|insightful)."
 )
 
 ANGLE_PROMPT = (
@@ -36,6 +37,9 @@ SYNTHESIZE_PROMPT = (
     "Synthesize a final response from the best candidates. "
     "Use a natural, helpful tone with light reasoning. "
     "Avoid lists unless the user asked for lists. "
+    "If AnswerStyle is insightful, add one grounded insight or mild hypothesis, "
+    "but mark uncertainty briefly. "
+    "If AnswerStyle is direct, keep it short and factual. "
     "Do not include confidence scores or evaluation metadata."
 )
 

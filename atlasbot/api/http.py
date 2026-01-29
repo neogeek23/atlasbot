@@ -19,6 +19,7 @@ class AnswerRequest(BaseModel):
     text: str | None = None
     content: str | None = None
     mode: str | None = None
+    history: list[dict[str, str]] | None = None
 
 
 class AnswerResponse(BaseModel):
@@ -26,7 +27,11 @@ class AnswerResponse(BaseModel):
 
 
 class Api:
-    def __init__(self, settings: Settings, answer_handler: Callable[[str, str], Awaitable[AnswerResult]]) -> None:
+    def __init__(
+        self,
+        settings: Settings,
+        answer_handler: Callable[[str, str, list[dict[str, str]] | None], Awaitable[AnswerResult]],
+    ) -> None:
         self._settings = settings
         self._answer_handler = answer_handler
         self.app = FastAPI()
@@ -48,7 +53,7 @@ class Api:
             if not question:
                 raise HTTPException(status_code=400, detail="missing question")
             mode = (payload.mode or "quick").strip().lower()
-            result = await self._answer_handler(question, mode)
+            result = await self._answer_handler(question, mode, payload.history)
             log.info(
                 "answer",
                 extra={

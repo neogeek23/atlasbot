@@ -37,6 +37,7 @@ class Settings:
     ollama_model: str
     ollama_model_fast: str
     ollama_model_smart: str
+    ollama_model_genius: str
     ollama_fallback_model: str
     ollama_timeout_sec: float
     ollama_retries: int
@@ -61,8 +62,10 @@ class Settings:
 
     fast_max_angles: int
     smart_max_angles: int
+    genius_max_angles: int
     fast_max_candidates: int
     smart_max_candidates: int
+    genius_max_candidates: int
 
 
 @dataclass(frozen=True)
@@ -85,6 +88,11 @@ def _load_matrix_bots(bot_mentions: tuple[str, ...]) -> tuple[MatrixBotConfig, .
     if smart_user and smart_pass:
         bots.append(MatrixBotConfig(smart_user, smart_pass, (smart_user,), "smart"))
 
+    genius_user = os.getenv("BOT_USER_GENIUS", "").strip()
+    genius_pass = os.getenv("BOT_PASS_GENIUS", "").strip()
+    if genius_user and genius_pass:
+        bots.append(MatrixBotConfig(genius_user, genius_pass, (genius_user,), "genius"))
+
     if bots:
         return tuple(bots)
 
@@ -101,7 +109,7 @@ def load_settings() -> Settings:
     bot_mentions = tuple(
         [
             item.strip()
-            for item in os.getenv("BOT_MENTIONS", "atlasbot,atlas-quick,atlas-smart").split(",")
+            for item in os.getenv("BOT_MENTIONS", "atlasbot,atlas-quick,atlas-smart,atlas-genius").split(",")
             if item.strip()
         ]
     )
@@ -119,6 +127,7 @@ def load_settings() -> Settings:
         ollama_model=os.getenv("OLLAMA_MODEL", "qwen2.5:14b-instruct"),
         ollama_model_fast=os.getenv("ATLASBOT_MODEL_FAST", "qwen2.5:14b-instruct"),
         ollama_model_smart=os.getenv("ATLASBOT_MODEL_SMART", "qwen2.5:14b-instruct"),
+        ollama_model_genius=os.getenv("ATLASBOT_MODEL_GENIUS", "qwen2.5:14b-instruct"),
         ollama_fallback_model=os.getenv("OLLAMA_FALLBACK_MODEL", ""),
         ollama_timeout_sec=_env_float("OLLAMA_TIMEOUT_SEC", "480"),
         ollama_retries=_env_int("OLLAMA_RETRIES", "1"),
@@ -139,6 +148,8 @@ def load_settings() -> Settings:
         nats_result_bucket=os.getenv("ATLASBOT_NATS_RESULTS", "atlasbot_results"),
         fast_max_angles=_env_int("ATLASBOT_FAST_MAX_ANGLES", "2"),
         smart_max_angles=_env_int("ATLASBOT_SMART_MAX_ANGLES", "5"),
+        genius_max_angles=_env_int("ATLASBOT_GENIUS_MAX_ANGLES", "9"),
         fast_max_candidates=_env_int("ATLASBOT_FAST_MAX_CANDIDATES", "2"),
         smart_max_candidates=_env_int("ATLASBOT_SMART_MAX_CANDIDATES", "6"),
+        genius_max_candidates=_env_int("ATLASBOT_GENIUS_MAX_CANDIDATES", "10"),
     )

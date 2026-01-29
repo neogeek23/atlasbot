@@ -80,13 +80,15 @@ class MatrixBot:
         settings: Settings,
         bot: MatrixBotConfig,
         engine: AnswerEngine,
-        answer_handler: Callable[[str, str, Callable[[str, str], None] | None], Awaitable[AnswerResult]] | None = None,
+        answer_handler: Callable[[str, str, list[dict[str, str]] | None, Callable[[str, str], None] | None], Awaitable[AnswerResult]]
+        | None = None,
     ) -> None:
         self._settings = settings
         self._bot = bot
         self._engine = engine
         self._client = MatrixClient(settings, bot)
         self._answer_handler = answer_handler
+        self._history: dict[str, list[dict[str, str]]] = {}
 
     async def run(self) -> None:
         while True:
@@ -153,8 +155,9 @@ class MatrixBot:
         task = asyncio.create_task(heartbeat())
         started = time.monotonic()
         try:
-            handler = self._answer_handler or (lambda q, m, obs: self._engine.answer(q, mode=m, observer=obs))
-            result = await handler(question, mode, observer)
+            handler = self._answer_handler or (lambda q, m, h, obs: self._engine.answer(q, mode=m, history=h, observer=obs))
+            history = self._history.get(room_id, [])
+            result = await handler(question, mode, history, observer)
             elapsed = time.monotonic() - started
             await self._client.send_message(token, room_id, result.reply)
             log.info(
@@ -167,6 +170,8 @@ class MatrixBot:
                     }
                 },
             )
+            history.append({"q": question, "a": result.reply})
+            self._history[room_id] = history[-4:]
         finally:
             stop.set()
             task.cancel()
@@ -180,6 +185,8 @@ def _extract_mode(body: str, mentions: tuple[str, ...], default_mode: str) -> tu
             if not default_mode:
                 if "atlas-smart" in lower or "smart" in lower:
                     mode = "smart"
+                if "atlas-genius" in lower or "genius" in lower:
+                    mode = "genius"
                 if "atlas-quick" in lower or "quick" in lower:
                     mode = "quick"
             cleaned = body

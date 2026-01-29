@@ -47,6 +47,7 @@ class AnswerEngine:
         question: str,
         *,
         mode: str,
+        history: list[dict[str, str]] | None = None,
         observer: Callable[[str, str], None] | None = None,
     ) -> AnswerResult:
         question = (question or "").strip()
@@ -59,10 +60,12 @@ class AnswerEngine:
         kb_summary = self._kb.summary()
         runbooks = self._kb.runbook_titles(limit=4)
         snapshot_ctx = summary_text(snapshot)
+        history_ctx = _format_history(history)
         base_context = _join_context([
             kb_summary,
             runbooks,
             f"ClusterSnapshot:{snapshot_ctx}" if snapshot_ctx else "",
+            history_ctx,
         ])
 
         started = time.monotonic()
@@ -96,7 +99,7 @@ class AnswerEngine:
         )
         if observer:
             observer("synthesize", "synthesizing reply")
-        reply = await self._synthesize(question, best, base_context)
+        reply = await self._synthesize(question, best, base_context, classify, mode)
         meta = {
             "mode": mode,
             "angles": angles,
@@ -115,10 +118,13 @@ class AnswerEngine:
         prompt = prompts.CLASSIFY_PROMPT + "\nQuestion: " + question
         messages = build_messages(prompts.CLUSTER_SYSTEM, prompt, context=context)
         raw = await self._llm.chat(messages, model=self._settings.ollama_model_fast)
-        return _parse_json_block(raw, fallback={"needs_snapshot": True})
+        data = _parse_json_block(raw, fallback={"needs_snapshot": True})
+        if "answer_style" not in data:
+            data["answer_style"] = "direct"
+        return data
 
     async def _angles(self, question: str, classify: dict[str, Any], mode: str) -> list[dict[str, Any]]:
-        max_angles = self._settings.fast_max_angles if mode == "quick" else self._settings.smart_max_angles
+        max_angles = _angles_limit(self._settings, mode)
         prompt = prompts.ANGLE_PROMPT.format(max_angles=max_angles) + "\nQuestion: " + question
         messages = build_messages(prompts.CLUSTER_SYSTEM, prompt)
         raw = await self._llm.chat(messages, model=self._settings.ollama_model_fast)
@@ -134,14 +140,15 @@ class AnswerEngine:
         context: str,
         mode: str,
     ) -> list[dict[str, Any]]:
-        limit = self._settings.fast_max_candidates if mode == "quick" else self._settings.smart_max_candidates
+        limit = _candidates_limit(self._settings, mode)
         selected = angles[:limit]
         tasks = []
+        model = _candidate_model(self._settings, mode)
         for angle in selected:
             angle_q = angle.get("question") or question
             prompt = prompts.CANDIDATE_PROMPT + "\nQuestion: " + angle_q
             messages = build_messages(prompts.CLUSTER_SYSTEM, prompt, context=context)
-            tasks.append(self._llm.chat(messages, model=self._settings.ollama_model_smart))
+            tasks.append(self._llm.chat(messages, model=model))
         replies = await asyncio.gather(*tasks)
         candidates = []
         for angle, reply in zip(selected, replies, strict=False):
@@ -163,27 +170,87 @@ class AnswerEngine:
         best = [entry for entry, _scores in scored[:3]]
         return best, scored[0][1]
 
-    async def _synthesize(self, question: str, best: list[dict[str, Any]], context: str) -> str:
+    async def _synthesize(
+        self,
+        question: str,
+        best: list[dict[str, Any]],
+        context: str,
+        classify: dict[str, Any],
+        mode: str,
+    ) -> str:
         if not best:
             return "I do not have enough information to answer that yet."
         parts = []
         for item in best:
             parts.append(f"- {item['reply']}")
+        style = classify.get("answer_style") if isinstance(classify, dict) else None
+        intent = classify.get("intent") if isinstance(classify, dict) else None
+        ambiguity = classify.get("ambiguity") if isinstance(classify, dict) else None
+        style_line = f"AnswerStyle: {style}" if style else "AnswerStyle: default"
+        if intent:
+            style_line = f"{style_line}; Intent: {intent}"
+        if ambiguity is not None:
+            style_line = f"{style_line}; Ambiguity: {ambiguity}"
         prompt = (
             prompts.SYNTHESIZE_PROMPT
+            + "\n"
+            + style_line
             + "\nQuestion: "
             + question
             + "\nCandidate answers:\n"
             + "\n".join(parts)
         )
         messages = build_messages(prompts.CLUSTER_SYSTEM, prompt, context=context)
-        reply = await self._llm.chat(messages, model=self._settings.ollama_model_smart)
+        model = _synthesis_model(self._settings, mode)
+        reply = await self._llm.chat(messages, model=model)
         return reply
 
 
 def _join_context(parts: list[str]) -> str:
     text = "\n".join([p for p in parts if p])
     return text.strip()
+
+
+def _format_history(history: list[dict[str, str]] | None) -> str:
+    if not history:
+        return ""
+    lines = ["Recent conversation:"]
+    for entry in history[-4:]:
+        question = entry.get("q") if isinstance(entry, dict) else None
+        answer = entry.get("a") if isinstance(entry, dict) else None
+        if question:
+            lines.append(f"Q: {question}")
+        if answer:
+            lines.append(f"A: {answer}")
+    return "\n".join(lines)
+
+
+def _angles_limit(settings: Settings, mode: str) -> int:
+    if mode == "genius":
+        return settings.genius_max_angles
+    if mode == "quick":
+        return settings.fast_max_angles
+    return settings.smart_max_angles
+
+
+def _candidates_limit(settings: Settings, mode: str) -> int:
+    if mode == "genius":
+        return settings.genius_max_candidates
+    if mode == "quick":
+        return settings.fast_max_candidates
+    return settings.smart_max_candidates
+
+
+def _candidate_model(settings: Settings, mode: str) -> str:
+    if mode == "genius":
+        return settings.ollama_model_genius
+    return settings.ollama_model_smart
+
+
+def _synthesis_model(settings: Settings, mode: str) -> str:
+    if mode == "genius":
+        return settings.ollama_model_genius
+    return settings.ollama_model_smart
 
 
 def _parse_json_block(text: str, *, fallback: dict[str, Any]) -> dict[str, Any]:
