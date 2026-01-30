@@ -53,6 +53,8 @@ class Settings:
 
     snapshot_ttl_sec: int
     thinking_interval_sec: int
+    conversation_ttl_sec: int
+    snapshot_pin_enabled: bool
 
     queue_enabled: bool
     nats_url: str
@@ -141,6 +143,8 @@ def load_settings() -> Settings:
         ariadne_state_token=os.getenv("ARIADNE_STATE_TOKEN", ""),
         snapshot_ttl_sec=_env_int("ATLASBOT_SNAPSHOT_TTL_SEC", "30"),
         thinking_interval_sec=_env_int("ATLASBOT_THINKING_INTERVAL_SEC", "30"),
+        conversation_ttl_sec=_env_int("ATLASBOT_CONVERSATION_TTL_SEC", "900"),
+        snapshot_pin_enabled=_env_bool("ATLASBOT_SNAPSHOT_PIN_ENABLED", "false"),
         queue_enabled=_env_bool("ATLASBOT_QUEUE_ENABLED", "false"),
         nats_url=os.getenv("ATLASBOT_NATS_URL", "nats://nats.nats.svc.cluster.local:4222"),
         nats_stream=os.getenv("ATLASBOT_NATS_STREAM", "atlasbot"),

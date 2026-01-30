@@ -80,7 +80,10 @@ class MatrixBot:
         settings: Settings,
         bot: MatrixBotConfig,
         engine: AnswerEngine,
-        answer_handler: Callable[[str, str, list[dict[str, str]] | None, Callable[[str, str], None] | None], Awaitable[AnswerResult]]
+        answer_handler: Callable[
+            [str, str, list[dict[str, str]] | None, str | None, Callable[[str, str], None] | None],
+            Awaitable[AnswerResult],
+        ]
         | None = None,
     ) -> None:
         self._settings = settings
@@ -155,9 +158,11 @@ class MatrixBot:
         task = asyncio.create_task(heartbeat())
         started = time.monotonic()
         try:
-            handler = self._answer_handler or (lambda q, m, h, obs: self._engine.answer(q, mode=m, history=h, observer=obs))
+            handler = self._answer_handler or (
+                lambda q, m, h, cid, obs: self._engine.answer(q, mode=m, history=h, observer=obs, conversation_id=cid)
+            )
             history = self._history.get(room_id, [])
-            result = await handler(question, mode, history, observer)
+            result = await handler(question, mode, history, room_id, observer)
             elapsed = time.monotonic() - started
             await self._client.send_message(token, room_id, result.reply)
             log.info(
