@@ -43,7 +43,14 @@ class QueueManager:
         sub = await self._nc.subscribe(reply)
         envelope = {"reply": reply, "payload": payload}
         await self._js.publish(self._settings.nats_subject, json.dumps(envelope).encode())
-        msg = await sub.next_msg(timeout=300)
+        mode = (payload.get("mode") or "").strip().lower()
+        if mode == "genius":
+            timeout = self._settings.nats_timeout_genius_sec
+        elif mode == "smart":
+            timeout = self._settings.nats_timeout_smart_sec
+        else:
+            timeout = self._settings.nats_timeout_fast_sec
+        msg = await sub.next_msg(timeout=timeout)
         await sub.unsubscribe()
         return json.loads(msg.data.decode())
 
