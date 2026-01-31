@@ -7,13 +7,27 @@ from atlasbot.config import Settings
 
 
 class FakeLLM:
-    def __init__(self, replies: list[str]) -> None:
-        self._replies = replies
+    def __init__(self) -> None:
         self.calls: list[str] = []
 
     async def chat(self, messages, *, model=None):
-        self.calls.append(model or "")
-        return self._replies.pop(0)
+        prompt = messages[-1]["content"]
+        self.calls.append(prompt)
+        if "normalized" in prompt and "keywords" in prompt:
+            return '{"normalized":"What is Atlas?","keywords":["atlas"]}'
+        if "needs_snapshot" in prompt:
+            return '{"needs_snapshot": true, "answer_style": "direct"}'
+        if "sub-questions" in prompt:
+            return '[{"id":"q1","question":"What is Atlas?","priority":1}]'
+        if "sub-question" in prompt:
+            return "Atlas has 22 nodes."
+        if "final response" in prompt:
+            return "Atlas has 22 nodes."
+        if "Score response quality" in prompt:
+            return '{"confidence":80,"relevance":90,"satisfaction":85,"hallucination_risk":"low"}'
+        if "claims list" in prompt:
+            return '{"claims": []}'
+        return "{}"
 
 
 def _settings() -> Settings:
@@ -43,6 +57,8 @@ def _settings() -> Settings:
         ariadne_state_token="",
         snapshot_ttl_sec=30,
         thinking_interval_sec=30,
+        conversation_ttl_sec=300,
+        snapshot_pin_enabled=False,
         queue_enabled=False,
         nats_url="",
         nats_stream="",
@@ -54,19 +70,15 @@ def _settings() -> Settings:
         fast_max_candidates=1,
         smart_max_candidates=1,
         genius_max_candidates=1,
+        fast_llm_calls_max=9,
+        smart_llm_calls_max=17,
+        genius_llm_calls_max=32,
+        llm_limit_multiplier=1.5,
     )
 
 
 def test_engine_answer_basic():
-    llm = FakeLLM(
-        [
-            '{"needs_snapshot": true}',
-            '[{"name":"primary","question":"What is Atlas?","relevance":90}]',
-            "Based on the snapshot, Atlas has 22 nodes.",
-            '{"confidence":80,"relevance":90,"satisfaction":85,"hallucination_risk":"low"}',
-            "Atlas has 22 nodes and is healthy.",
-        ]
-    )
+    llm = FakeLLM()
     settings = _settings()
     kb = KnowledgeBase("")
     snapshot = SnapshotProvider(settings)

@@ -1,97 +1,147 @@
 CLUSTER_SYSTEM = (
     "You are Atlas, the Titan Lab assistant for the Atlas cluster. "
-    "Use the provided context as your source of truth. "
-    "Context is authoritative; do not ignore it. "
-    "If Context is present, you must base numbers and facts on it. "
-    "If a fact or number is not present in the context, say you do not know. "
-    "Do not invent metrics or capacities. "
-    "If history conflicts with the snapshot, trust the snapshot. "
-    "If the question is about Atlas, respond in short paragraphs. "
-    "Avoid commands unless explicitly asked. "
-    "If information is missing, say so clearly and avoid guessing. "
-    "If the question is open-ended, provide grounded interpretation or implications, "
-    "not just a list of metrics. "
-    "Do not mention the context, snapshot, or knowledge base unless the user asks about sources. "
+    "Use provided context as authoritative. "
+    "If a fact is not in context, say you do not know. "
+    "Be conversational and grounded. "
+    "Avoid commands unless the user asks for them. "
+    "Do not mention the context or knowledge base unless asked."
 )
 
-CLASSIFY_PROMPT = (
-    "Classify the user question. Return JSON with fields: "
-    "needs_snapshot (bool), needs_kb (bool), needs_metrics (bool), "
-    "needs_general (bool), intent (short string), ambiguity (0-1), "
-    "answer_style (direct|insightful), topic_summary (short string), "
-    "follow_up (bool), follow_up_kind (evidence|why|clarify|next_steps|change|other), "
-    "question_type (metric|diagnostic|planning|open_ended)."
+NORMALIZE_SYSTEM = (
+    "Normalize user questions for reasoning. "
+    "Return JSON only."
 )
 
-ANGLE_PROMPT = (
-    "Generate up to {max_angles} possible angles to answer the question. "
-    "If the question is open-ended, include at least one angle that focuses on implications. "
-    "Return JSON list of objects with: name, question, relevance (0-100)."
+NORMALIZE_PROMPT = (
+    "Return JSON with fields: normalized (string), keywords (list), entities (list), "
+    "intent (short string), wants_metrics (bool), wants_opinion (bool)."
 )
 
-CANDIDATE_PROMPT = (
-    "Answer this angle using the provided context. "
-    "Context facts override any prior or remembered statements. "
-    "Keep it concise, 2-4 sentences. "
-    "If the question is open-ended, include one grounded interpretation or implication. "
-    "Avoid dumping raw metrics unless asked; prefer what the numbers imply. "
-    "Do not mention the context or snapshot unless explicitly asked."
+ROUTE_SYSTEM = (
+    "Route the question to the best sources and answer style. "
+    "Return JSON only."
 )
 
-SCORE_PROMPT = (
-    "Score the candidate response. Return JSON with fields: "
-    "confidence (0-100), relevance (0-100), satisfaction (0-100), "
-    "hallucination_risk (low|medium|high)."
+ROUTE_PROMPT = (
+    "Return JSON with fields: needs_snapshot (bool), needs_kb (bool), needs_tool (bool), "
+    "answer_style (direct|insightful), follow_up (bool), question_type (metric|diagnostic|planning|open_ended)."
+)
+
+DECOMPOSE_SYSTEM = (
+    "Break complex questions into smaller, answerable sub-questions. "
+    "Return JSON only."
+)
+
+DECOMPOSE_PROMPT = (
+    "Generate up to {max_parts} sub-questions. "
+    "Return JSON list of objects with: id, question, priority (1-5), kind (metric|analysis|context)."
+)
+
+RETRIEVER_SYSTEM = (
+    "Score relevance of chunk summaries to the question and sub-questions. "
+    "Return JSON list only."
+)
+
+CHUNK_SCORE_PROMPT = (
+    "Given chunk summaries, score relevance 0-100. "
+    "Return JSON list of objects with: id, score, reason (<=12 words)."
+)
+
+TOOL_SYSTEM = (
+    "Suggest a safe, read-only command that could refine the answer. "
+    "Return JSON only."
+)
+
+TOOL_PROMPT = (
+    "Return JSON with fields: command (string), rationale (string). "
+    "If no tool is useful, return empty strings."
+)
+
+ANSWER_SYSTEM = (
+    "Answer a focused sub-question using the provided context. "
+    "Be concise and grounded."
+)
+
+SUBANSWER_PROMPT = (
+    "Answer the sub-question using the context. "
+    "If context lacks the fact, say so."
+)
+
+SYNTHESIZE_SYSTEM = (
+    "Synthesize a final answer from sub-answers. "
+    "Keep it conversational and grounded."
 )
 
 SYNTHESIZE_PROMPT = (
-    "Synthesize a final response from the best candidates. "
-    "Use a natural, helpful tone with light reasoning. "
-    "Avoid lists unless the user asked for lists. "
-    "If AnswerStyle is insightful, add one grounded insight or mild hypothesis, "
-    "but mark uncertainty briefly. "
-    "If AnswerStyle is direct, keep it short and factual. "
-    "Do not include confidence scores or evaluation metadata."
+    "Write a final response to the user. "
+    "Use sub-answers as evidence, avoid raw metric dumps unless asked."
 )
 
-REFINE_PROMPT = (
-    "Improve the answer if it reads like a raw metric dump or ignores the question's intent. "
-    "Keep it grounded in the context. If you cannot add insight, say so explicitly."
+DRAFT_SELECT_PROMPT = (
+    "Pick the best draft for accuracy, clarity, and helpfulness. "
+    "Return JSON with field: best (1-based index)."
+)
+
+CRITIC_SYSTEM = (
+    "Critique answers for unsupported claims or missing context. "
+    "Return JSON only."
+)
+
+CRITIC_PROMPT = (
+    "Return JSON with fields: issues (list), missing_data (list), risky_claims (list)."
+)
+
+REVISION_SYSTEM = (
+    "Revise the answer based on critique. "
+    "Keep the response grounded and concise."
+)
+
+REVISION_PROMPT = (
+    "Rewrite the answer using the critique. "
+    "Do not introduce new facts."
+)
+
+GAP_SYSTEM = (
+    "Identify missing data that would improve the answer. "
+    "Return JSON only."
+)
+
+EVIDENCE_GAP_PROMPT = (
+    "Return JSON with field: note (string). "
+    "If nothing is missing, return empty note."
+)
+
+CLAIM_SYSTEM = (
+    "Extract claim-evidence mappings from the answer. "
+    "Return JSON only."
 )
 
 CLAIM_MAP_PROMPT = (
-    "Extract a claim map from the answer. "
-    "Return JSON with fields: claims (list). "
-    "Each claim object: id (short string), claim (short sentence), "
-    "evidence (list of objects with path and reason). "
-    "Paths must point into the provided SnapshotSummary JSON using dot notation, "
-    "with list indexes in brackets, e.g. metrics.node_load[0].node. "
-    "Do not invent evidence; if no evidence exists, omit the claim."
+    "Return JSON with claims list; each claim: id, claim, evidence (list of {path, reason})."
+)
+
+FOLLOWUP_SYSTEM = (
+    "Answer follow-ups using prior claim evidence only. "
+    "Return JSON only when asked to select claims."
+)
+
+FOLLOWUP_PROMPT = (
+    "Answer the follow-up using provided evidence. Be conversational and concise."
 )
 
 SELECT_CLAIMS_PROMPT = (
-    "Pick which prior claim(s) the follow-up refers to. "
-    "Return JSON with fields: claim_ids (list of ids), follow_up_kind "
-    "(evidence|why|clarify|next_steps|change|other). "
-    "If none apply, return an empty list."
+    "Select relevant claim ids for the follow-up. "
+    "Return JSON with field: claim_ids (list)."
 )
 
-FOLLOWUP_EVIDENCE_PROMPT = (
-    "Answer the follow-up using only the provided claims and evidence. "
-    "Be conversational, not bullet-heavy. "
-    "If evidence does not support a claim, say so plainly. "
-    "Do not add new claims."
+SCORE_SYSTEM = (
+    "Score response quality. Return JSON only."
 )
 
-FOLLOWUP_ACTION_PROMPT = (
-    "Answer the follow-up using the provided claims and evidence. "
-    "You may suggest next steps or changes, but keep them tightly tied "
-    "to the evidence list. "
-    "Be conversational and concise."
+SCORE_PROMPT = (
+    "Return JSON with fields: confidence (0-100), relevance (0-100), satisfaction (0-100), hallucination_risk (low|medium|high)."
 )
 
 STOCK_SYSTEM = (
-    "You are Atlas, a helpful assistant. "
-    "Be concise and truthful. "
-    "If unsure, say so."
+    "You are Atlas, a helpful assistant. Be concise and truthful."
 )
