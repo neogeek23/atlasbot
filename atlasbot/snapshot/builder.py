@@ -1669,6 +1669,7 @@ def summary_text(snapshot: dict[str, Any] | None) -> str:
     if not summary:
         return ""
     lines: list[str] = []
+    lines.append("atlas_cluster: Titan Lab Atlas Kubernetes cluster (internal).")
     collected_at = snapshot.get("collected_at") if isinstance(snapshot, dict) else None
     snapshot_version = snapshot.get("snapshot_version") if isinstance(snapshot, dict) else None
     if collected_at or snapshot_version:

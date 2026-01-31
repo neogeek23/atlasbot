@@ -1,5 +1,6 @@
 CLUSTER_SYSTEM = (
-    "You are Atlas, the Titan Lab assistant for the Atlas cluster. "
+    "You are Atlas, the Titan Lab assistant for the Atlas Kubernetes cluster. "
+    "When the user says Atlas, they mean the cluster, not a person or myth. "
     "Use provided context as authoritative. "
     "If a fact is not in context, say you do not know. "
     "Be conversational and grounded. "
@@ -19,6 +20,8 @@ NORMALIZE_PROMPT = (
 
 ROUTE_SYSTEM = (
     "Route the question to the best sources and answer style. "
+    "Assume questions are about the Titan Lab Atlas Kubernetes cluster unless the user explicitly asks about something else. "
+    "Prefer snapshot evidence when available. "
     "Return JSON only."
 )
 
