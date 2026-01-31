@@ -60,10 +60,9 @@ class LLMClient:
 
 
 def build_messages(system: str, prompt: str, *, context: str | None = None) -> list[dict[str, str]]:
-    system_content = system
+    messages: list[dict[str, str]] = [{"role": "system", "content": system}]
     if context:
-        system_content = system_content + "\n\nContext (grounded facts):\n" + context
-    messages: list[dict[str, str]] = [{"role": "system", "content": system_content}]
+        messages.append({"role": "user", "content": "Context (grounded facts):\n" + context})
     messages.append({"role": "user", "content": prompt})
     return messages
 

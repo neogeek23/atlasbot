@@ -90,19 +90,38 @@ class AnswerEngine:
         summary = build_summary(snapshot_used)
         kb_summary = self._kb.summary()
         runbooks = self._kb.runbook_titles(limit=4)
-        snapshot_ctx = summary_text(snapshot_used)
-        history_ctx = _format_history(history)
+        summary_lines = _summary_lines(snapshot_used)
+        core_context = _build_context(summary_lines, question, {"answer_style": "direct"}, max_lines=40)
         base_context = _join_context([
             kb_summary,
             runbooks,
-            f"ClusterSnapshot:{snapshot_ctx}" if snapshot_ctx else "",
-            history_ctx,
+            f"ClusterSnapshot:{core_context}" if core_context else "",
         ])
 
         started = time.monotonic()
         if observer:
             observer("classify", "classifying intent")
         classify = await self._classify(question, base_context)
+        history_ctx = _format_history(history)
+        context_lines = _build_context(summary_lines, question, classify, max_lines=120)
+        base_context = _join_context([
+            kb_summary,
+            runbooks,
+            f"ClusterSnapshot:{context_lines}" if context_lines else "",
+        ])
+        if history_ctx and classify.get("follow_up"):
+            history_ctx = "ConversationHistory (non-authoritative, use only for phrasing):\n" + history_ctx
+            base_context = _join_context([base_context, history_ctx])
+        log.info(
+            "atlasbot_context",
+            extra={
+                "extra": {
+                    "mode": mode,
+                    "lines": len(context_lines.splitlines()) if context_lines else 0,
+                    "chars": len(context_lines) if context_lines else 0,
+                }
+            },
+        )
         log.info(
             "atlasbot_classify",
             extra={"extra": {"mode": mode, "elapsed_sec": round(time.monotonic() - started, 2), "classify": classify}},
@@ -511,6 +530,85 @@ def _snapshot_id(summary: dict[str, Any]) -> str | None:
         if isinstance(value, str) and value:
             return value
     return None
+
+
+def _summary_lines(snapshot: dict[str, Any] | None) -> list[str]:
+    text = summary_text(snapshot)
+    if not text:
+        return []
+    return [line for line in text.splitlines() if line.strip()]
+
+
+def _build_context(
+    summary_lines: list[str],
+    question: str,
+    classify: dict[str, Any],
+    *,
+    max_lines: int,
+) -> str:
+    if not summary_lines:
+        return ""
+    lower = (question or "").lower()
+    prefixes: set[str] = set()
+    core_prefixes = {
+        "nodes",
+        "archs",
+        "roles",
+        "hardware",
+        "node_arch",
+        "node_os",
+        "pods",
+        "namespaces_top",
+        "namespace_pods",
+        "namespace_nodes",
+        "hottest",
+        "postgres",
+        "signals",
+        "profiles",
+        "watchlist",
+        "snapshot",
+    }
+    prefixes.update(core_prefixes)
+
+    def _want(words: tuple[str, ...]) -> bool:
+        return any(word in lower for word in words)
+
+    if _want(("cpu", "load", "ram", "memory", "io", "disk", "net", "network")):
+        prefixes.update(
+            {
+                "node_usage",
+                "node_load",
+                "node_load_summary",
+                "node_usage_top",
+                "root_disk",
+                "pvc_usage",
+                "namespace_usage",
+                "namespace_io_net",
+            }
+        )
+    if _want(("namespace", "quota", "overcommit", "capacity")):
+        prefixes.update({"namespace_capacity", "namespace_capacity_summary", "namespace_usage", "namespace_requests"})
+    if _want(("pod", "pending", "crash", "image", "pull", "restart", "fail")):
+        prefixes.update({"pod_issues", "pod_restarts", "pod_usage", "pod_events", "events", "event_summary"})
+    if _want(("alert", "alerting", "incident", "error")):
+        prefixes.update({"signals", "events", "event_summary", "pod_issues", "watchlist"})
+    if _want(("flux", "reconcile", "gitops")):
+        prefixes.update({"flux"})
+    if _want(("longhorn", "volume", "pvc", "storage")):
+        prefixes.update({"longhorn", "pvc_usage", "root_disk"})
+    if _want(("workload", "deployment", "stateful", "daemon")):
+        prefixes.update({"workloads", "workloads_by_namespace", "workload_health"})
+    if classify.get("answer_style") == "insightful" or classify.get("question_type") == "open_ended":
+        prefixes.update({"signals", "profiles", "watchlist", "hottest"})
+
+    selected: list[str] = []
+    for line in summary_lines:
+        prefix = line.split(":", 1)[0].strip().lower()
+        if prefix in prefixes or any(prefix.startswith(pfx) for pfx in prefixes):
+            selected.append(line)
+            if len(selected) >= max_lines:
+                break
+    return "\n".join(selected)
 
 
 def _json_excerpt(summary: dict[str, Any], max_chars: int = 12000) -> str:
