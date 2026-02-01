@@ -985,6 +985,7 @@ def _metric_candidate_lines(lines: list[str], keywords: list[str] | None, limit:
     if not lines:
         return []
     lowered = [kw.lower() for kw in (keywords or []) if kw]
+    prefer_node = any("node" in kw for kw in lowered) or "hottest" in lowered
     metric_tokens = {
         "cpu",
         "ram",
@@ -1004,6 +1005,8 @@ def _metric_candidate_lines(lines: list[str], keywords: list[str] | None, limit:
     candidates: list[str] = []
     for line in lines:
         line_lower = line.lower()
+        if prefer_node and "pod_" in line_lower:
+            continue
         if "hottest:" in line_lower:
             candidates.append(line)
             continue
