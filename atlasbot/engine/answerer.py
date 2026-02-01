@@ -1016,10 +1016,14 @@ def _extract_hottest_facts(lines: list[str], question: str) -> list[str]:
     if not lines:
         return []
     lowered = question.lower()
+    if "hardware" in lowered or "class" in lowered:
+        return []
     if not any(
         term in lowered
         for term in ("hottest", "hot", "highest", "lowest", "most", "top", "peak", "loaded", "load", "busy")
     ):
+        return []
+    if "node" not in lowered and "nodes" not in lowered:
         return []
     line = next((item for item in lines if item.lower().startswith("hottest:")), "")
     if not line:
