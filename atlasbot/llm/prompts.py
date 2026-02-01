@@ -36,6 +36,7 @@ ROUTE_PROMPT = (
 DECOMPOSE_SYSTEM = (
     CLUSTER_SYSTEM
     + " Break complex questions into smaller, answerable sub-questions. "
+    + "If the question compares hardware classes or node types, include all classes mentioned in context; do not assume only rpi4/rpi5. "
     + "Return JSON only."
 )
 
