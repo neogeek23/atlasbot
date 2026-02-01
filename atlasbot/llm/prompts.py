@@ -207,6 +207,17 @@ DEDUP_PROMPT = (
     "Return only the cleaned answer."
 )
 
+FACT_SELECT_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Select the most relevant fact lines for the question. "
+    + "Return JSON only."
+)
+
+FACT_SELECT_PROMPT = (
+    "Pick up to {max_lines} lines from Candidates that best answer the question. "
+    "Return JSON with field: lines (list of strings). If none apply, return {\"lines\": []}."
+)
+
 SELECT_CLAIMS_PROMPT = (
     "Select relevant claim ids for the follow-up. "
     "Return JSON with field: claim_ids (list)."
