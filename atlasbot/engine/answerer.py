@@ -340,6 +340,28 @@ class AnswerEngine:
                     model=plan.model,
                     tag="evidence_fix",
                 )
+                if runbook_paths and resolved_runbook and _needs_runbook_reference(normalized, runbook_paths, reply):
+                    if observer:
+                        observer("runbook_enforce", "enforcing runbook path")
+                    enforce_prompt = prompts.RUNBOOK_ENFORCE_PROMPT.format(path=resolved_runbook)
+                    reply = await call_llm(
+                        prompts.RUNBOOK_ENFORCE_SYSTEM,
+                        enforce_prompt + "\nAnswer: " + reply,
+                        context=context,
+                        model=plan.model,
+                        tag="runbook_enforce",
+                    )
+
+            if _needs_focus_fix(normalized, reply, classify):
+                if observer:
+                    observer("focus_fix", "tightening answer")
+                reply = await call_llm(
+                    prompts.EVIDENCE_FIX_SYSTEM,
+                    prompts.FOCUS_FIX_PROMPT + "\nQuestion: " + normalized + "\nDraft: " + reply,
+                    context=context,
+                    model=plan.model,
+                    tag="focus_fix",
+                )
 
             if plan.use_critic:
                 if observer:
@@ -875,6 +897,18 @@ def _needs_evidence_fix(reply: str, classify: dict[str, Any]) -> bool:
     if classify.get("question_type") in {"metric", "diagnostic"} and not re.search(r"\d", reply):
         return True
     return False
+
+
+def _needs_focus_fix(question: str, reply: str, classify: dict[str, Any]) -> bool:
+    if not reply:
+        return False
+    q_lower = (question or "").lower()
+    if classify.get("question_type") not in {"metric", "diagnostic"} and not re.search(r"\b(how many|list|count)\b", q_lower):
+        return False
+    if reply.count(".") <= 1:
+        return False
+    extra_markers = ("for more", "if you need", "additional", "based on")
+    return any(marker in reply.lower() for marker in extra_markers)
 
 
 def _extract_keywords(normalized: str, sub_questions: list[str], keywords: list[Any] | None) -> list[str]:

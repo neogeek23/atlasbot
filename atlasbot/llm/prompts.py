@@ -101,7 +101,20 @@ EVIDENCE_FIX_PROMPT = (
     "rewrite the answer to include those values. "
     "If data is truly missing, keep the draft concise and honest. "
     "If AllowedRunbooks are provided, use an exact path from that list when answering "
-    "documentation or checklist questions and do not invent new paths."
+    "documentation or checklist questions and do not invent new paths. "
+    "If ResolvedRunbook is provided, you must include that exact path and must not say it is missing."
+)
+
+RUNBOOK_ENFORCE_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Ensure the answer includes the required runbook path. "
+    + "Return a corrected answer only."
+)
+
+RUNBOOK_ENFORCE_PROMPT = (
+    "Rewrite the answer so it explicitly cites the required runbook path. "
+    "If the answer already includes it, keep it. "
+    "Required path: {path}."
 )
 
 RUNBOOK_SELECT_SYSTEM = (
@@ -128,6 +141,11 @@ CRITIC_SYSTEM = (
 
 CRITIC_PROMPT = (
     "Return JSON with fields: issues (list), missing_data (list), risky_claims (list)."
+)
+
+FOCUS_FIX_PROMPT = (
+    "Rewrite the answer to be concise and directly answer the question. "
+    "Remove tangential details and speculative statements."
 )
 
 REVISION_SYSTEM = (
