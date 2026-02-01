@@ -982,16 +982,35 @@ def _metric_candidate_lines(lines: list[str], keywords: list[str] | None, limit:
     if not lines:
         return []
     lowered = [kw.lower() for kw in (keywords or []) if kw]
+    metric_tokens = {
+        "cpu",
+        "ram",
+        "memory",
+        "net",
+        "network",
+        "io",
+        "disk",
+        "load",
+        "usage",
+        "utilization",
+        "hottest",
+        "p95",
+        "percent",
+        "pressure",
+    }
     candidates: list[str] = []
     for line in lines:
         line_lower = line.lower()
+        if "hottest:" in line_lower:
+            candidates.append(line)
+            continue
         if lowered and any(kw in line_lower for kw in lowered):
             candidates.append(line)
-        elif re.search(r"\d", line):
+            continue
+        if any(token in line_lower for token in metric_tokens) and re.search(r"\d", line_lower):
             candidates.append(line)
-        if len(candidates) >= limit:
-            break
-    return candidates
+            continue
+    return candidates[:limit]
 
 
 async def _select_metric_facts(
