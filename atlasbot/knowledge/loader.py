@@ -58,3 +58,16 @@ class KnowledgeBase:
         if not titles:
             return ""
         return "Relevant runbooks:\n" + "\n".join(titles[:limit])
+
+    def runbook_paths(self, *, limit: int = 10) -> list[str]:
+        self.load()
+        if not self._runbooks:
+            return []
+        paths: list[str] = []
+        for entry in self._runbooks:
+            if not isinstance(entry, dict):
+                continue
+            path = entry.get("path")
+            if path:
+                paths.append(str(path))
+        return paths[:limit]
