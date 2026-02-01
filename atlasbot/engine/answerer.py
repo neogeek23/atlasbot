@@ -296,13 +296,8 @@ class AnswerEngine:
             unknown_namespaces = _find_unknown_namespaces(reply, allowed_namespaces)
             runbook_fix = _needs_runbook_fix(reply, runbook_paths)
             runbook_needed = _needs_runbook_reference(normalized, runbook_paths, reply)
-            if snapshot_context and (
-                _needs_evidence_fix(reply, classify)
-                or unknown_nodes
-                or unknown_namespaces
-                or runbook_fix
-                or runbook_needed
-            ):
+            needs_evidence = _needs_evidence_fix(reply, classify)
+            if (snapshot_context and needs_evidence) or unknown_nodes or unknown_namespaces or runbook_fix or runbook_needed:
                 if observer:
                     observer("evidence_fix", "repairing missing evidence")
                 extra_bits = []
