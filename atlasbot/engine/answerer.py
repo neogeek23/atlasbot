@@ -483,8 +483,17 @@ class AnswerEngine:
         plan: ModePlan,
         call_llm: Callable[..., Any],
     ) -> str:
+        style_hint = _style_hint(classify)
         if not subanswers:
-            prompt = prompts.SYNTHESIZE_PROMPT + "\nQuestion: " + question
+            prompt = (
+                prompts.SYNTHESIZE_PROMPT
+                + "\nQuestion: "
+                + question
+                + "\nStyle: "
+                + style_hint
+                + "\nQuestionType: "
+                + (classify.get("question_type") or "unknown")
+            )
             return await call_llm(prompts.SYNTHESIZE_SYSTEM, prompt, context=context, model=plan.model, tag="synth")
         draft_prompts = []
         for idx in range(plan.drafts):
@@ -492,6 +501,10 @@ class AnswerEngine:
                 prompts.SYNTHESIZE_PROMPT
                 + "\nQuestion: "
                 + question
+                + "\nStyle: "
+                + style_hint
+                + "\nQuestionType: "
+                + (classify.get("question_type") or "unknown")
                 + "\nSubanswers:\n"
                 + "\n".join([f"- {item}" for item in subanswers])
                 + f"\nDraftIndex: {idx + 1}"
@@ -980,6 +993,14 @@ def _coerce_int(value: Any, default: int) -> int:
 
 def _default_scores() -> AnswerScores:
     return AnswerScores(confidence=60, relevance=60, satisfaction=60, hallucination_risk="medium")
+
+
+def _style_hint(classify: dict[str, Any]) -> str:
+    style = (classify.get("answer_style") or "").strip().lower()
+    qtype = (classify.get("question_type") or "").strip().lower()
+    if style == "insightful" or qtype in {"open_ended", "planning"}:
+        return "insightful"
+    return "direct"
 
 
 def _needs_evidence_fix(reply: str, classify: dict[str, Any]) -> bool:

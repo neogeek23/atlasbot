@@ -81,12 +81,15 @@ SUBANSWER_PROMPT = (
 SYNTHESIZE_SYSTEM = (
     CLUSTER_SYSTEM
     + " Synthesize a final answer from sub-answers. "
-    + "Keep it conversational and grounded."
+    + "Keep it conversational and grounded. "
+    + "Do not say 'based on the snapshot' or 'based on the context'."
 )
 
 SYNTHESIZE_PROMPT = (
     "Write a final response to the user. "
-    "Use sub-answers as evidence, avoid raw metric dumps unless asked."
+    "Use sub-answers as evidence, avoid raw metric dumps unless asked. "
+    "If Style is insightful or the question is open-ended, choose 1-2 salient points and explain why they stand out. "
+    "If Style is direct, answer concisely with the specific value requested."
 )
 
 EVIDENCE_FIX_SYSTEM = (
@@ -188,7 +191,8 @@ FOLLOWUP_SYSTEM = (
 )
 
 FOLLOWUP_PROMPT = (
-    "Answer the follow-up using provided evidence. Be conversational and concise."
+    "Answer the follow-up using provided evidence. "
+    "Be conversational and concise, and avoid restating all metrics."
 )
 
 SELECT_CLAIMS_PROMPT = (
