@@ -99,7 +99,9 @@ EVIDENCE_FIX_PROMPT = (
     "Check the draft against the context. "
     "If the draft says data is missing but the context includes relevant values, "
     "rewrite the answer to include those values. "
-    "If data is truly missing, keep the draft concise and honest."
+    "If data is truly missing, keep the draft concise and honest. "
+    "If AllowedRunbooks are provided, use an exact path from that list when answering "
+    "documentation or checklist questions and do not invent new paths."
 )
 
 DRAFT_SELECT_PROMPT = (
