@@ -121,6 +121,7 @@ class AnswerEngine:
             "tool",
             "followup",
             "select_claims",
+            "evidence_fix",
         }
 
         def _debug_log(name: str, payload: Any) -> None:
@@ -273,6 +274,24 @@ class AnswerEngine:
             if observer:
                 observer("synthesize", "synthesizing")
             reply = await self._synthesize_answer(normalized, subanswers, context, classify, plan, call_llm)
+
+            if snapshot_context and _needs_evidence_fix(reply, classify):
+                if observer:
+                    observer("evidence_fix", "repairing missing evidence")
+                fix_prompt = (
+                    prompts.EVIDENCE_FIX_PROMPT
+                    + "\nQuestion: "
+                    + normalized
+                    + "\nDraft: "
+                    + reply
+                )
+                reply = await call_llm(
+                    prompts.EVIDENCE_FIX_SYSTEM,
+                    fix_prompt,
+                    context=context,
+                    model=plan.model,
+                    tag="evidence_fix",
+                )
 
             if plan.use_critic:
                 if observer:
@@ -764,6 +783,29 @@ def _coerce_int(value: Any, default: int) -> int:
 
 def _default_scores() -> AnswerScores:
     return AnswerScores(confidence=60, relevance=60, satisfaction=60, hallucination_risk="medium")
+
+
+def _needs_evidence_fix(reply: str, classify: dict[str, Any]) -> bool:
+    if not reply:
+        return False
+    lowered = reply.lower()
+    missing_markers = (
+        "don't have",
+        "do not have",
+        "don't know",
+        "cannot",
+        "can't",
+        "need to",
+        "would need",
+        "not provided",
+        "missing",
+        "no specific",
+    )
+    if classify.get("needs_snapshot") and any(marker in lowered for marker in missing_markers):
+        return True
+    if classify.get("question_type") in {"metric", "diagnostic"} and not re.search(r"\d", reply):
+        return True
+    return False
 
 
 def _resolve_path(data: Any, path: str) -> Any | None:

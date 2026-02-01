@@ -68,12 +68,14 @@ TOOL_PROMPT = (
 ANSWER_SYSTEM = (
     CLUSTER_SYSTEM
     + " Answer a focused sub-question using the provided context. "
-    + "Be concise and grounded."
+    + "Be concise and grounded. "
+    + "If the context contains explicit values relevant to the question, you must use them."
 )
 
 SUBANSWER_PROMPT = (
     "Answer the sub-question using the context. "
-    "If context lacks the fact, say so."
+    "If the context includes the fact, state it explicitly. "
+    "Only say the fact is missing if it truly is not present."
 )
 
 SYNTHESIZE_SYSTEM = (
@@ -85,6 +87,19 @@ SYNTHESIZE_SYSTEM = (
 SYNTHESIZE_PROMPT = (
     "Write a final response to the user. "
     "Use sub-answers as evidence, avoid raw metric dumps unless asked."
+)
+
+EVIDENCE_FIX_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Rewrite the draft answer if it ignored facts present in the context. "
+    + "Only use facts in the provided context."
+)
+
+EVIDENCE_FIX_PROMPT = (
+    "Check the draft against the context. "
+    "If the draft says data is missing but the context includes relevant values, "
+    "rewrite the answer to include those values. "
+    "If data is truly missing, keep the draft concise and honest."
 )
 
 DRAFT_SELECT_PROMPT = (
