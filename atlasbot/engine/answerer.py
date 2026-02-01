@@ -229,6 +229,11 @@ class AnswerEngine:
                 classify["needs_snapshot"] = True
             if re.search(r"\b(how many|count|number of|list)\b", normalized.lower()):
                 classify["question_type"] = "metric"
+            hottest_terms = ("hottest", "highest", "lowest", "most")
+            metric_terms = ("cpu", "ram", "memory", "net", "network", "io", "disk", "load", "usage")
+            lowered_question = normalized.lower()
+            if any(term in lowered_question for term in hottest_terms) and any(term in lowered_question for term in metric_terms):
+                classify["question_type"] = "metric"
 
             if classify.get("follow_up") and state and state.claims:
                 if observer:
