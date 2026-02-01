@@ -625,6 +625,21 @@ def _append_hardware(lines: list[str], summary: dict[str, Any]) -> None:
         lines.append("hardware: " + "; ".join(sorted(parts)))
 
 
+def _append_hardware_groups(lines: list[str], summary: dict[str, Any]) -> None:
+    hardware = summary.get("hardware") if isinstance(summary.get("hardware"), dict) else {}
+    if not hardware:
+        return
+    parts = []
+    for key, names in hardware.items():
+        if not isinstance(names, list):
+            continue
+        name_list = _format_names([str(name) for name in names if name])
+        if name_list:
+            parts.append(f"{key}={name_list}")
+    if parts:
+        lines.append("hardware_nodes: " + "; ".join(sorted(parts)))
+
+
 def _append_node_ages(lines: list[str], summary: dict[str, Any]) -> None:
     ages = summary.get("node_ages") if isinstance(summary.get("node_ages"), list) else []
     if not ages:
@@ -1308,6 +1323,15 @@ def _append_postgres(lines: list[str], summary: dict[str, Any]) -> None:
             hottest=hottest,
         )
     )
+    used = postgres.get("used")
+    max_conn = postgres.get("max")
+    if used is not None or max_conn is not None:
+        lines.append(
+            "postgres_connections_total: used={used}, max={max}".format(
+                used=_format_float(used),
+                max=_format_float(max_conn),
+            )
+        )
     by_db = postgres.get("by_db")
     if isinstance(by_db, list) and by_db:
         parts = []
@@ -1805,6 +1829,7 @@ def summary_text(snapshot: dict[str, Any] | None) -> str:
         lines.append("snapshot: " + ", ".join(bits))
     _append_nodes(lines, summary)
     _append_hardware(lines, summary)
+    _append_hardware_groups(lines, summary)
     _append_lexicon(lines, summary)
     _append_pressure(lines, summary)
     _append_node_facts(lines, summary)

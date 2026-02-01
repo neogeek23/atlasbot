@@ -104,6 +104,17 @@ EVIDENCE_FIX_PROMPT = (
     "documentation or checklist questions and do not invent new paths."
 )
 
+RUNBOOK_SELECT_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Select the single best runbook path from the allowed list. "
+    + "Return JSON only."
+)
+
+RUNBOOK_SELECT_PROMPT = (
+    "Pick the best runbook path for the question from the AllowedRunbooks list. "
+    "Return JSON with field: path. If none apply, return {\"path\": \"\"}."
+)
+
 DRAFT_SELECT_PROMPT = (
     "Pick the best draft for accuracy, clarity, and helpfulness. "
     "Return JSON with field: best (1-based index)."

@@ -297,6 +297,18 @@ class AnswerEngine:
             runbook_fix = _needs_runbook_fix(reply, runbook_paths)
             runbook_needed = _needs_runbook_reference(normalized, runbook_paths, reply)
             needs_evidence = _needs_evidence_fix(reply, classify)
+            resolved_runbook = None
+            if runbook_paths and (runbook_fix or runbook_needed):
+                resolver_prompt = prompts.RUNBOOK_SELECT_PROMPT + "\nQuestion: " + normalized
+                resolver_raw = await call_llm(
+                    prompts.RUNBOOK_SELECT_SYSTEM,
+                    resolver_prompt,
+                    context="AllowedRunbooks:\n" + "\n".join(runbook_paths),
+                    model=plan.fast_model,
+                    tag="runbook_select",
+                )
+                resolver = _parse_json_block(resolver_raw, fallback={})
+                resolved_runbook = resolver.get("path") if isinstance(resolver.get("path"), str) else None
             if (snapshot_context and needs_evidence) or unknown_nodes or unknown_namespaces or runbook_fix or runbook_needed:
                 if observer:
                     observer("evidence_fix", "repairing missing evidence")
@@ -307,6 +319,8 @@ class AnswerEngine:
                     extra_bits.append("UnknownNamespaces: " + ", ".join(sorted(unknown_namespaces)))
                 if runbook_paths:
                     extra_bits.append("AllowedRunbooks: " + ", ".join(runbook_paths))
+                if resolved_runbook:
+                    extra_bits.append("ResolvedRunbook: " + resolved_runbook)
                 if allowed_nodes:
                     extra_bits.append("AllowedNodes: " + ", ".join(allowed_nodes))
                 if allowed_namespaces:
@@ -847,11 +861,14 @@ def _needs_evidence_fix(reply: str, classify: dict[str, Any]) -> bool:
         "need to",
         "would need",
         "does not provide",
+        "does not mention",
+        "not mention",
         "not provided",
         "not in context",
         "not referenced",
         "missing",
         "no specific",
+        "no information",
     )
     if classify.get("needs_snapshot") and any(marker in lowered for marker in missing_markers):
         return True
