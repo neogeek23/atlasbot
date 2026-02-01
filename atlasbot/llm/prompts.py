@@ -100,6 +100,7 @@ EVIDENCE_FIX_PROMPT = (
     "If the draft says data is missing but the context includes relevant values, "
     "rewrite the answer to include those values. "
     "If data is truly missing, keep the draft concise and honest. "
+    "If MustUseFacts are provided, you must incorporate them into the answer. "
     "If AllowedRunbooks are provided, use an exact path from that list when answering "
     "documentation or checklist questions and do not invent new paths. "
     "If ResolvedRunbook is provided, you must include that exact path and must not say it is missing."

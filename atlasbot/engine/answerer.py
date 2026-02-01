@@ -160,6 +160,7 @@ class AnswerEngine:
         runbook_paths = self._kb.runbook_paths(limit=10)
         history_ctx = _format_history(history)
         lexicon_ctx = _lexicon_context(summary)
+        key_facts: list[str] = []
 
         started = time.monotonic()
         reply = ""
@@ -327,6 +328,10 @@ class AnswerEngine:
                     extra_bits.append("AllowedRunbooks: " + ", ".join(runbook_paths))
                 if resolved_runbook:
                     extra_bits.append("ResolvedRunbook: " + resolved_runbook)
+                if key_facts:
+                    metric_facts = [line for line in key_facts if re.search(r"\\d", line)]
+                    if metric_facts:
+                        extra_bits.append("MustUseFacts: " + "; ".join(metric_facts[:4]))
                 if allowed_nodes:
                     extra_bits.append("AllowedNodes: " + ", ".join(allowed_nodes))
                 if allowed_namespaces:
