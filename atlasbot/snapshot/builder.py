@@ -115,6 +115,8 @@ def _merge_cluster_summary(snapshot: dict[str, Any], summary: dict[str, Any]) ->
     profiles = cluster_summary.get("profiles")
     inventory = cluster_summary.get("inventory")
     topology = cluster_summary.get("topology")
+    lexicon = cluster_summary.get("lexicon")
+    cross_stats = cluster_summary.get("cross_stats")
     if isinstance(signals, list):
         summary["signals"] = signals
     if isinstance(profiles, dict):
@@ -123,6 +125,10 @@ def _merge_cluster_summary(snapshot: dict[str, Any], summary: dict[str, Any]) ->
         summary["inventory"] = inventory
     if isinstance(topology, dict):
         summary["topology"] = topology
+    if isinstance(lexicon, dict):
+        summary["lexicon"] = lexicon
+    if isinstance(cross_stats, dict):
+        summary["cross_stats"] = cross_stats
 
 
 def _nodes_detail(snapshot: dict[str, Any]) -> list[dict[str, Any]]:
@@ -538,14 +544,25 @@ def _append_nodes(lines: list[str], summary: dict[str, Any]) -> None:
     workers_str = ""
     if workers_total is not None and workers_ready is not None:
         workers_str = f", workers_ready={workers_ready}/{workers_total}"
+    total = nodes.get("total")
+    ready = nodes.get("ready")
+    not_ready = nodes.get("not_ready")
+    if not_ready is None:
+        not_ready = 0
     lines.append(
         "nodes: total={total}, ready={ready}, not_ready={not_ready}{workers}".format(
-            total=nodes.get("total"),
-            ready=nodes.get("ready"),
-            not_ready=nodes.get("not_ready"),
+            total=total,
+            ready=ready,
+            not_ready=not_ready,
             workers=workers_str,
         )
     )
+    if total is not None:
+        lines.append(f"nodes_total: {total}")
+    if ready is not None:
+        lines.append(f"nodes_ready: {ready}")
+    if not_ready is not None:
+        lines.append(f"nodes_not_ready_count: {not_ready}")
     if not isinstance(summary.get("nodes_summary"), dict):
         return
     not_ready_names = summary["nodes_summary"].get("not_ready_names") or []
@@ -1664,6 +1681,81 @@ def _append_workloads_by_namespace(lines: list[str], summary: dict[str, Any]) ->
             lines.append(f"workloads_top_{ns}: " + "; ".join(parts))
 
 
+def _append_lexicon(lines: list[str], summary: dict[str, Any]) -> None:
+    lexicon = summary.get("lexicon")
+    if not isinstance(lexicon, dict):
+        return
+    terms = lexicon.get("terms") if isinstance(lexicon.get("terms"), list) else []
+    aliases = lexicon.get("aliases") if isinstance(lexicon.get("aliases"), dict) else {}
+    for entry in terms[:8]:
+        if not isinstance(entry, dict):
+            continue
+        term = entry.get("term")
+        meaning = entry.get("meaning")
+        if term and meaning:
+            lines.append(f"lexicon_term: {term} => {meaning}")
+    for key, value in list(aliases.items())[:6]:
+        if key and value:
+            lines.append(f"lexicon_alias: {key} => {value}")
+
+
+def _append_cross_stats(lines: list[str], summary: dict[str, Any]) -> None:
+    cross_stats = summary.get("cross_stats")
+    if not isinstance(cross_stats, dict):
+        return
+    node_entries = cross_stats.get("node_metric_top") if isinstance(cross_stats.get("node_metric_top"), list) else []
+    for entry in node_entries[:10]:
+        if not isinstance(entry, dict):
+            continue
+        metric = entry.get("metric")
+        node = entry.get("node")
+        value = entry.get("value")
+        cpu = entry.get("cpu")
+        ram = entry.get("ram")
+        net = entry.get("net")
+        io = entry.get("io")
+        pods = entry.get("pods_total")
+        if metric and node:
+            parts = [
+                f"value={_format_float(value)}",
+                f"cpu={_format_float(cpu)}",
+                f"ram={_format_float(ram)}",
+                f"net={_format_float(net)}",
+                f"io={_format_float(io)}",
+            ]
+            if pods is not None:
+                parts.append(f"pods={pods}")
+            lines.append(f"cross_node_{metric}: {node} " + " ".join(parts))
+    ns_entries = cross_stats.get("namespace_metric_top") if isinstance(cross_stats.get("namespace_metric_top"), list) else []
+    for entry in ns_entries[:10]:
+        if not isinstance(entry, dict):
+            continue
+        metric = entry.get("metric")
+        namespace = entry.get("namespace")
+        value = entry.get("value")
+        pods = entry.get("pods_total")
+        cpu_ratio = entry.get("cpu_ratio")
+        mem_ratio = entry.get("mem_ratio")
+        if metric and namespace:
+            parts = [
+                f"value={_format_float(value)}",
+                f"cpu_ratio={_format_float(cpu_ratio)}",
+                f"mem_ratio={_format_float(mem_ratio)}",
+            ]
+            if pods is not None:
+                parts.append(f"pods={pods}")
+            lines.append(f"cross_namespace_{metric}: {namespace} " + " ".join(parts))
+    pvc_entries = cross_stats.get("pvc_top") if isinstance(cross_stats.get("pvc_top"), list) else []
+    for entry in pvc_entries[:5]:
+        if not isinstance(entry, dict):
+            continue
+        namespace = entry.get("namespace")
+        pvc = entry.get("pvc")
+        used = entry.get("used_percent")
+        if namespace and pvc:
+            lines.append(f"cross_pvc_usage: {namespace}/{pvc} used={_format_float(used)}")
+
+
 def summary_text(snapshot: dict[str, Any] | None) -> str:
     summary = build_summary(snapshot)
     if not summary:
@@ -1680,6 +1772,7 @@ def summary_text(snapshot: dict[str, Any] | None) -> str:
             bits.append(f"version={snapshot_version}")
         lines.append("snapshot: " + ", ".join(bits))
     _append_nodes(lines, summary)
+    _append_lexicon(lines, summary)
     _append_pressure(lines, summary)
     _append_hardware(lines, summary)
     _append_node_facts(lines, summary)
@@ -1713,6 +1806,7 @@ def summary_text(snapshot: dict[str, Any] | None) -> str:
     _append_node_load_summary(lines, summary)
     _append_cluster_watchlist(lines, summary)
     _append_hardware_usage(lines, summary)
+    _append_cross_stats(lines, summary)
     _append_flux(lines, summary)
     _append_signals(lines, summary)
     _append_profiles(lines, summary)

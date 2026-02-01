@@ -12,6 +12,7 @@ from atlasbot.knowledge.loader import KnowledgeBase
 from atlasbot.llm.client import LLMClient, build_messages, parse_json
 from atlasbot.llm import prompts
 from atlasbot.snapshot.builder import SnapshotProvider, build_summary, summary_text
+from atlasbot.state.store import ClaimStore
 
 log = logging.getLogger(__name__)
 
@@ -85,7 +86,7 @@ class AnswerEngine:
         self._llm = llm
         self._kb = kb
         self._snapshot = snapshot
-        self._state: dict[str, ConversationState] = {}
+        self._store = ClaimStore(settings.state_db_path, settings.conversation_ttl_sec)
 
     async def answer(
         self,
@@ -111,6 +112,22 @@ class AnswerEngine:
         call_count = 0
         limit_hit = False
 
+        debug_tags = {
+            "route",
+            "decompose",
+            "chunk_score",
+            "synth",
+            "subanswer",
+            "tool",
+            "followup",
+            "select_claims",
+        }
+
+        def _debug_log(name: str, payload: Any) -> None:
+            if not self._settings.debug_pipeline:
+                return
+            log.info("atlasbot_debug", extra={"extra": {"name": name, "payload": payload}})
+
         async def call_llm(system: str, prompt: str, *, context: str | None = None, model: str | None = None, tag: str = "") -> str:
             nonlocal call_count, limit_hit
             if not limitless and call_count >= call_cap:
@@ -123,6 +140,8 @@ class AnswerEngine:
                 "atlasbot_llm_call",
                 extra={"extra": {"mode": mode, "tag": tag, "call": call_count, "limit": call_cap}},
             )
+            if self._settings.debug_pipeline and tag in debug_tags:
+                _debug_log(f"llm_raw_{tag}", str(response)[:1200])
             return response
 
         state = self._get_state(conversation_id)
@@ -135,6 +154,7 @@ class AnswerEngine:
         kb_summary = self._kb.summary()
         runbooks = self._kb.runbook_titles(limit=6)
         history_ctx = _format_history(history)
+        lexicon_ctx = _lexicon_context(summary)
 
         started = time.monotonic()
         reply = ""
@@ -146,19 +166,33 @@ class AnswerEngine:
             if observer:
                 observer("normalize", "normalizing")
             normalize_prompt = prompts.NORMALIZE_PROMPT + "\nQuestion: " + question
-            normalize_raw = await call_llm(prompts.NORMALIZE_SYSTEM, normalize_prompt, model=plan.fast_model, tag="normalize")
+            normalize_raw = await call_llm(
+                prompts.NORMALIZE_SYSTEM,
+                normalize_prompt,
+                context=lexicon_ctx,
+                model=plan.fast_model,
+                tag="normalize",
+            )
             normalize = _parse_json_block(normalize_raw, fallback={"normalized": question, "keywords": []})
             normalized = str(normalize.get("normalized") or question).strip() or question
             keywords = normalize.get("keywords") or []
+            _debug_log("normalize_parsed", {"normalized": normalized, "keywords": keywords})
 
             if observer:
                 observer("route", "routing")
             route_prompt = prompts.ROUTE_PROMPT + "\nQuestion: " + normalized + "\nKeywords: " + json.dumps(keywords)
-            route_raw = await call_llm(prompts.ROUTE_SYSTEM, route_prompt, context=kb_summary, model=plan.fast_model, tag="route")
+            route_raw = await call_llm(
+                prompts.ROUTE_SYSTEM,
+                route_prompt,
+                context=_join_context([kb_summary, lexicon_ctx]),
+                model=plan.fast_model,
+                tag="route",
+            )
             classify = _parse_json_block(route_raw, fallback={})
             classify.setdefault("needs_snapshot", True)
             classify.setdefault("answer_style", "direct")
             classify.setdefault("follow_up", False)
+            _debug_log("route_parsed", {"classify": classify, "normalized": normalized})
             cluster_terms = (
                 "atlas",
                 "cluster",
@@ -187,11 +221,13 @@ class AnswerEngine:
             decompose_raw = await call_llm(
                 prompts.DECOMPOSE_SYSTEM,
                 decompose_prompt + "\nQuestion: " + normalized,
+                context=lexicon_ctx,
                 model=plan.fast_model if mode == "quick" else plan.model,
                 tag="decompose",
             )
             parts = _parse_json_list(decompose_raw)
             sub_questions = _select_subquestions(parts, normalized, plan.max_subquestions)
+            _debug_log("decompose_parsed", {"sub_questions": sub_questions})
 
             snapshot_context = ""
             if classify.get("needs_snapshot"):
@@ -200,6 +236,19 @@ class AnswerEngine:
                 chunks = _chunk_lines(summary_lines, plan.chunk_lines)
                 scored = await _score_chunks(call_llm, chunks, normalized, sub_questions, plan)
                 selected = _select_chunks(chunks, scored, plan)
+                if self._settings.debug_pipeline:
+                    scored_preview = sorted(
+                        [{"id": c["id"], "score": scored.get(c["id"], 0.0), "summary": c["summary"]} for c in chunks],
+                        key=lambda item: item["score"],
+                        reverse=True,
+                    )[: min(len(chunks), max(plan.chunk_top, 6))]
+                    _debug_log(
+                        "chunk_selected",
+                        {
+                            "selected_ids": [item["id"] for item in selected],
+                            "top_scored": scored_preview,
+                        },
+                    )
                 snapshot_context = "ClusterSnapshot:\n" + "\n".join([chunk["text"] for chunk in selected])
 
             context = _join_context(
@@ -413,8 +462,8 @@ class AnswerEngine:
     def _get_state(self, conversation_id: str | None) -> ConversationState | None:
         if not conversation_id:
             return None
-        self._cleanup_state()
-        return self._state.get(conversation_id)
+        state_payload = self._store.get(conversation_id)
+        return _state_from_payload(state_payload) if state_payload else None
 
     def _store_state(
         self,
@@ -425,20 +474,16 @@ class AnswerEngine:
     ) -> None:
         snapshot_id = _snapshot_id(summary)
         pinned_snapshot = snapshot if self._settings.snapshot_pin_enabled else None
-        self._state[conversation_id] = ConversationState(
-            updated_at=time.monotonic(),
-            claims=claims,
-            snapshot_id=snapshot_id,
-            snapshot=pinned_snapshot,
-        )
-        self._cleanup_state()
+        payload = {
+            "updated_at": time.monotonic(),
+            "claims": _claims_to_payload(claims),
+            "snapshot_id": snapshot_id,
+            "snapshot": pinned_snapshot,
+        }
+        self._store.set(conversation_id, payload)
 
     def _cleanup_state(self) -> None:
-        ttl = max(60, self._settings.conversation_ttl_sec)
-        now = time.monotonic()
-        expired = [key for key, state in self._state.items() if now - state.updated_at > ttl]
-        for key in expired:
-            self._state.pop(key, None)
+        self._store.cleanup()
 
 
 def _build_meta(
@@ -529,7 +574,7 @@ def _select_subquestions(parts: list[dict[str, Any]], fallback: str, limit: int)
         except (TypeError, ValueError):
             weight = 1.0
         ranked.append((weight, question))
-    ranked.sort(key=lambda item: item[0])
+    ranked.sort(key=lambda item: item[0], reverse=True)
     questions = [item[1] for item in ranked][:limit]
     return questions or [fallback]
 
@@ -541,7 +586,7 @@ def _chunk_lines(lines: list[str], lines_per_chunk: int) -> list[dict[str, Any]]
     for idx in range(0, len(lines), lines_per_chunk):
         chunk_lines = lines[idx : idx + lines_per_chunk]
         text = "\n".join(chunk_lines)
-        summary = " | ".join(chunk_lines[:2])
+        summary = " | ".join(chunk_lines[:4])
         chunks.append({"id": f"c{idx//lines_per_chunk}", "text": text, "summary": summary})
     return chunks
 
@@ -658,6 +703,32 @@ def _summary_lines(snapshot: dict[str, Any] | None) -> list[str]:
     return [line for line in text.splitlines() if line.strip()]
 
 
+def _lexicon_context(summary: dict[str, Any]) -> str:
+    if not isinstance(summary, dict):
+        return ""
+    lexicon = summary.get("lexicon")
+    if not isinstance(lexicon, dict):
+        return ""
+    terms = lexicon.get("terms")
+    aliases = lexicon.get("aliases")
+    lines: list[str] = []
+    if isinstance(terms, list):
+        for entry in terms[:8]:
+            if not isinstance(entry, dict):
+                continue
+            term = entry.get("term")
+            meaning = entry.get("meaning")
+            if term and meaning:
+                lines.append(f"{term}: {meaning}")
+    if isinstance(aliases, dict):
+        for key, value in list(aliases.items())[:6]:
+            if key and value:
+                lines.append(f"alias {key} -> {value}")
+    if not lines:
+        return ""
+    return "Lexicon:\n" + "\n".join(lines)
+
+
 def _parse_json_block(text: str, *, fallback: dict[str, Any]) -> dict[str, Any]:
     raw = text.strip()
     match = re.search(r"\{.*\}", raw, flags=re.S)
@@ -729,6 +800,55 @@ def _snapshot_id(summary: dict[str, Any]) -> str | None:
         if isinstance(value, str) and value:
             return value
     return None
+
+
+def _claims_to_payload(claims: list[ClaimItem]) -> list[dict[str, Any]]:
+    output: list[dict[str, Any]] = []
+    for claim in claims:
+        evidence = []
+        for ev in claim.evidence:
+            evidence.append(
+                {
+                    "path": ev.path,
+                    "reason": ev.reason,
+                    "value_at_claim": ev.value_at_claim,
+                }
+            )
+        output.append({"id": claim.id, "claim": claim.claim, "evidence": evidence})
+    return output
+
+
+def _state_from_payload(payload: dict[str, Any] | None) -> ConversationState | None:
+    if not payload:
+        return None
+    claims_raw = payload.get("claims") if isinstance(payload, dict) else None
+    claims: list[ClaimItem] = []
+    if isinstance(claims_raw, list):
+        for entry in claims_raw:
+            if not isinstance(entry, dict):
+                continue
+            claim_text = str(entry.get("claim") or "").strip()
+            claim_id = str(entry.get("id") or "").strip()
+            if not claim_text or not claim_id:
+                continue
+            evidence_items: list[EvidenceItem] = []
+            for ev in entry.get("evidence") or []:
+                if not isinstance(ev, dict):
+                    continue
+                path = str(ev.get("path") or "").strip()
+                if not path:
+                    continue
+                reason = str(ev.get("reason") or "").strip()
+                value_at_claim = ev.get("value_at_claim")
+                evidence_items.append(EvidenceItem(path=path, reason=reason, value_at_claim=value_at_claim))
+            if evidence_items:
+                claims.append(ClaimItem(id=claim_id, claim=claim_text, evidence=evidence_items))
+    return ConversationState(
+        updated_at=float(payload.get("updated_at") or time.monotonic()),
+        claims=claims,
+        snapshot_id=payload.get("snapshot_id"),
+        snapshot=payload.get("snapshot"),
+    )
 
 
 def _json_excerpt(summary: dict[str, Any], max_chars: int = 12000) -> str:

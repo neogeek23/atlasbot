@@ -55,6 +55,7 @@ class Settings:
     thinking_interval_sec: int
     conversation_ttl_sec: int
     snapshot_pin_enabled: bool
+    state_db_path: str
 
     queue_enabled: bool
     nats_url: str
@@ -153,6 +154,7 @@ def load_settings() -> Settings:
         thinking_interval_sec=_env_int("ATLASBOT_THINKING_INTERVAL_SEC", "30"),
         conversation_ttl_sec=_env_int("ATLASBOT_CONVERSATION_TTL_SEC", "900"),
         snapshot_pin_enabled=_env_bool("ATLASBOT_SNAPSHOT_PIN_ENABLED", "false"),
+        state_db_path=os.getenv("ATLASBOT_STATE_DB", "/data/atlasbot_state.db"),
         queue_enabled=_env_bool("ATLASBOT_QUEUE_ENABLED", "false"),
         nats_url=os.getenv("ATLASBOT_NATS_URL", "nats://nats.nats.svc.cluster.local:4222"),
         nats_stream=os.getenv("ATLASBOT_NATS_STREAM", "atlasbot"),

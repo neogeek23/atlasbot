@@ -9,8 +9,9 @@ CLUSTER_SYSTEM = (
 )
 
 NORMALIZE_SYSTEM = (
-    "Normalize user questions for reasoning. "
-    "Return JSON only."
+    CLUSTER_SYSTEM
+    + " Normalize user questions for reasoning. "
+    + "Return JSON only."
 )
 
 NORMALIZE_PROMPT = (
@@ -19,10 +20,11 @@ NORMALIZE_PROMPT = (
 )
 
 ROUTE_SYSTEM = (
-    "Route the question to the best sources and answer style. "
-    "Assume questions are about the Titan Lab Atlas Kubernetes cluster unless the user explicitly asks about something else. "
-    "Prefer snapshot evidence when available. "
-    "Return JSON only."
+    CLUSTER_SYSTEM
+    + " Route the question to the best sources and answer style. "
+    + "Assume questions are about the Titan Lab Atlas Kubernetes cluster unless the user explicitly asks about something else. "
+    + "Prefer snapshot evidence when available. "
+    + "Return JSON only."
 )
 
 ROUTE_PROMPT = (
@@ -31,8 +33,9 @@ ROUTE_PROMPT = (
 )
 
 DECOMPOSE_SYSTEM = (
-    "Break complex questions into smaller, answerable sub-questions. "
-    "Return JSON only."
+    CLUSTER_SYSTEM
+    + " Break complex questions into smaller, answerable sub-questions. "
+    + "Return JSON only."
 )
 
 DECOMPOSE_PROMPT = (
@@ -41,8 +44,9 @@ DECOMPOSE_PROMPT = (
 )
 
 RETRIEVER_SYSTEM = (
-    "Score relevance of chunk summaries to the question and sub-questions. "
-    "Return JSON list only."
+    CLUSTER_SYSTEM
+    + " Score relevance of chunk summaries to the question and sub-questions. "
+    + "Return JSON list only."
 )
 
 CHUNK_SCORE_PROMPT = (
@@ -51,8 +55,9 @@ CHUNK_SCORE_PROMPT = (
 )
 
 TOOL_SYSTEM = (
-    "Suggest a safe, read-only command that could refine the answer. "
-    "Return JSON only."
+    CLUSTER_SYSTEM
+    + " Suggest a safe, read-only command that could refine the answer. "
+    + "Return JSON only."
 )
 
 TOOL_PROMPT = (
@@ -61,8 +66,9 @@ TOOL_PROMPT = (
 )
 
 ANSWER_SYSTEM = (
-    "Answer a focused sub-question using the provided context. "
-    "Be concise and grounded."
+    CLUSTER_SYSTEM
+    + " Answer a focused sub-question using the provided context. "
+    + "Be concise and grounded."
 )
 
 SUBANSWER_PROMPT = (
@@ -71,8 +77,9 @@ SUBANSWER_PROMPT = (
 )
 
 SYNTHESIZE_SYSTEM = (
-    "Synthesize a final answer from sub-answers. "
-    "Keep it conversational and grounded."
+    CLUSTER_SYSTEM
+    + " Synthesize a final answer from sub-answers. "
+    + "Keep it conversational and grounded."
 )
 
 SYNTHESIZE_PROMPT = (
@@ -86,8 +93,9 @@ DRAFT_SELECT_PROMPT = (
 )
 
 CRITIC_SYSTEM = (
-    "Critique answers for unsupported claims or missing context. "
-    "Return JSON only."
+    CLUSTER_SYSTEM
+    + " Critique answers for unsupported claims or missing context. "
+    + "Return JSON only."
 )
 
 CRITIC_PROMPT = (
@@ -95,8 +103,9 @@ CRITIC_PROMPT = (
 )
 
 REVISION_SYSTEM = (
-    "Revise the answer based on critique. "
-    "Keep the response grounded and concise."
+    CLUSTER_SYSTEM
+    + " Revise the answer based on critique. "
+    + "Keep the response grounded and concise."
 )
 
 REVISION_PROMPT = (
@@ -105,8 +114,9 @@ REVISION_PROMPT = (
 )
 
 GAP_SYSTEM = (
-    "Identify missing data that would improve the answer. "
-    "Return JSON only."
+    CLUSTER_SYSTEM
+    + " Identify missing data that would improve the answer. "
+    + "Return JSON only."
 )
 
 EVIDENCE_GAP_PROMPT = (
@@ -115,8 +125,9 @@ EVIDENCE_GAP_PROMPT = (
 )
 
 CLAIM_SYSTEM = (
-    "Extract claim-evidence mappings from the answer. "
-    "Return JSON only."
+    CLUSTER_SYSTEM
+    + " Extract claim-evidence mappings from the answer. "
+    + "Return JSON only."
 )
 
 CLAIM_MAP_PROMPT = (
@@ -124,8 +135,9 @@ CLAIM_MAP_PROMPT = (
 )
 
 FOLLOWUP_SYSTEM = (
-    "Answer follow-ups using prior claim evidence only. "
-    "Return JSON only when asked to select claims."
+    CLUSTER_SYSTEM
+    + " Answer follow-ups using prior claim evidence only. "
+    + "Return JSON only when asked to select claims."
 )
 
 FOLLOWUP_PROMPT = (
