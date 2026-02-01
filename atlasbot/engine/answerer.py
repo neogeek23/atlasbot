@@ -1003,7 +1003,7 @@ def _expand_hottest_line(line: str) -> list[str]:
             continue
         metric, rest = part.split("=", 1)
         metric = metric.strip()
-        match = re.search(r"(?P<node>[^\\s\\[]+).*\\((?P<value>[^)]+)\\)", rest)
+        match = re.search(r"(?P<node>[^\s\[]+).*\((?P<value>[^)]+)\)", rest)
         if not match:
             continue
         node = match.group("node").strip()
