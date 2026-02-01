@@ -106,7 +106,9 @@ EVIDENCE_FIX_PROMPT = (
     "If MustUseFacts are provided, you must incorporate them into the answer. "
     "If AllowedRunbooks are provided, use an exact path from that list when answering "
     "documentation or checklist questions and do not invent new paths. "
-    "If ResolvedRunbook is provided, you must include that exact path and must not say it is missing."
+    "If ResolvedRunbook is provided, you must include that exact path and must not say it is missing. "
+    "If AllowedNodes are provided, remove or correct any node names not in the list. "
+    "If AllowedNamespaces are provided, remove or correct any namespaces not in the list. "
 )
 
 RUNBOOK_ENFORCE_SYSTEM = (
@@ -193,6 +195,16 @@ FOLLOWUP_SYSTEM = (
 FOLLOWUP_PROMPT = (
     "Answer the follow-up using provided evidence. "
     "Be conversational and concise, and avoid restating all metrics."
+)
+
+DEDUP_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Remove repeated sentences or paragraphs without dropping unique facts."
+)
+
+DEDUP_PROMPT = (
+    "Rewrite the draft to remove repeated sentences/paragraphs while preserving facts. "
+    "Return only the cleaned answer."
 )
 
 SELECT_CLAIMS_PROMPT = (
