@@ -218,6 +218,7 @@ FACT_SELECT_PROMPT = (
     "If the question asks for highest/hottest and Candidates include a line starting with 'hottest:', you must include that line. "
     "If the question mentions nodes and a 'hottest:' line exists, prefer node-level facts over pod-level lines. "
     "Avoid pod_* lines unless the question explicitly mentions pods. "
+    "Exclude lexicon/definition lines; choose lines with concrete numeric values. "
     "Return JSON with field: lines (list of strings). If none apply, return {{\"lines\": []}}."
 )
 

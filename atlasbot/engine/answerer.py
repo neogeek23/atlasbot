@@ -1005,6 +1005,8 @@ def _metric_candidate_lines(lines: list[str], keywords: list[str] | None, limit:
     candidates: list[str] = []
     for line in lines:
         line_lower = line.lower()
+        if line_lower.startswith("lexicon_") or line_lower.startswith("units:"):
+            continue
         if prefer_node and "pod_" in line_lower:
             continue
         if "hottest:" in line_lower:
