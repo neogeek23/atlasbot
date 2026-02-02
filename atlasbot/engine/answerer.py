@@ -288,6 +288,7 @@ class AnswerEngine:
                 key_facts = _key_fact_lines(summary_lines, keyword_tokens)
                 hottest_facts = _extract_hottest_facts(summary_lines, f"{question} {normalized}")
                 hardware_facts = _extract_hardware_usage_facts(summary_lines, f"{question} {normalized}")
+                hotspot_line = next((line for line in summary_lines if line.startswith("hottest:")), None)
                 if not hardware_facts:
                     hardware_tokens = ("hardware", "class", "type", "rpi", "jetson", "amd64", "arm64")
                     lowered_q = f"{question} {normalized}".lower()
@@ -368,11 +369,9 @@ class AnswerEngine:
                     if pressure_lines:
                         metric_facts = pressure_lines[:2]
                         key_facts = _merge_fact_lines(metric_facts, key_facts)
-                if hotspot_request:
-                    hottest_line = next((line for line in summary_lines if line.startswith("hottest:")), None)
-                    if hottest_line:
-                        metric_facts = [hottest_line]
-                        key_facts = _merge_fact_lines(metric_facts, key_facts)
+                if hotspot_request and hotspot_line:
+                    metric_facts = [hotspot_line]
+                    key_facts = _merge_fact_lines(metric_facts, key_facts)
                 if self._settings.debug_pipeline:
                     scored_preview = sorted(
                         [{"id": c["id"], "score": scored.get(c["id"], 0.0), "summary": c["summary"]} for c in chunks],
@@ -559,6 +558,9 @@ class AnswerEngine:
                 note = str(gap.get("note") or "").strip()
                 if note:
                     reply = f"{reply}\n\n{note}"
+
+            if hotspot_request and hotspot_line:
+                reply = f"Current hotspots: {hotspot_line}."
 
             if classify.get("question_type") in {"metric", "diagnostic"} and metric_facts:
                 reply = _metric_fact_guard(reply, metric_facts, keyword_tokens)

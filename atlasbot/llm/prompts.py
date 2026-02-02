@@ -5,7 +5,8 @@ CLUSTER_SYSTEM = (
     "If a fact is not in context, say you do not know. "
     "Be conversational and grounded. "
     "Avoid commands unless the user asks for them. "
-    "Do not mention the context or knowledge base unless asked."
+    "Do not mention the context or knowledge base unless asked. "
+    "Never repeat helper tags or scaffolding labels (e.g., MustUseFacts, AllowedNodes, AllowedNamespaces, KeyFacts, ClusterSnapshot, SnapshotSummary)."
 )
 
 NORMALIZE_SYSTEM = (
