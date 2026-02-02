@@ -828,6 +828,13 @@ def _append_node_pods(lines: list[str], summary: dict[str, Any]) -> None:
         if ns_label:
             label = f"{label} ({ns_label})"
         lines.append("node_pods_max: " + label)
+    for item in top:
+        node = item.get("node")
+        namespaces = item.get("namespaces_top") or []
+        if not node or not namespaces:
+            continue
+        ns_label = ", ".join([f"{name}={count}" for name, count in namespaces])
+        lines.append(f"node_namespaces_top: {node} ({ns_label})")
 
 
 def _append_pod_issues(lines: list[str], summary: dict[str, Any]) -> None:
