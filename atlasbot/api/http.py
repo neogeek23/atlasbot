@@ -21,6 +21,7 @@ class AnswerRequest(BaseModel):
     mode: str | None = None
     history: list[dict[str, str]] | None = None
     conversation_id: str | None = None
+    snapshot_pin: bool | None = None
 
 
 class AnswerResponse(BaseModel):
@@ -31,7 +32,7 @@ class Api:
     def __init__(
         self,
         settings: Settings,
-        answer_handler: Callable[[str, str, list[dict[str, str]] | None, str | None], Awaitable[AnswerResult]],
+        answer_handler: Callable[[str, str, list[dict[str, str]] | None, str | None, bool | None], Awaitable[AnswerResult]],
     ) -> None:
         self._settings = settings
         self._answer_handler = answer_handler
@@ -55,7 +56,7 @@ class Api:
                 raise HTTPException(status_code=400, detail="missing question")
             mode = (payload.mode or "quick").strip().lower()
             conversation_id = payload.conversation_id
-            result = await self._answer_handler(question, mode, payload.history, conversation_id)
+            result = await self._answer_handler(question, mode, payload.history, conversation_id, payload.snapshot_pin)
             log.info(
                 "answer",
                 extra={

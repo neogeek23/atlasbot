@@ -97,6 +97,7 @@ class AnswerEngine:
         history: list[dict[str, str]] | None = None,
         observer: Callable[[str, str], None] | None = None,
         conversation_id: str | None = None,
+        snapshot_pin: bool | None = None,
     ) -> AnswerResult:
         question = (question or "").strip()
         if not question:
@@ -148,9 +149,10 @@ class AnswerEngine:
             return response
 
         state = self._get_state(conversation_id)
+        pin_snapshot = bool(snapshot_pin) or self._settings.snapshot_pin_enabled
         snapshot = self._snapshot.get()
         snapshot_used = snapshot
-        if self._settings.snapshot_pin_enabled and state and state.snapshot:
+        if pin_snapshot and state and state.snapshot:
             snapshot_used = state.snapshot
         summary = build_summary(snapshot_used)
         allowed_nodes = _allowed_nodes(summary)
@@ -488,6 +490,11 @@ class AnswerEngine:
                     model=plan.model,
                     tag="evidence_fix",
                 )
+                if unknown_nodes or unknown_namespaces:
+                    refreshed_nodes = _find_unknown_nodes(reply, allowed_nodes)
+                    refreshed_namespaces = _find_unknown_namespaces(reply, allowed_namespaces)
+                    if refreshed_nodes or refreshed_namespaces:
+                        reply = _strip_unknown_entities(reply, refreshed_nodes, refreshed_namespaces)
                 if runbook_paths and resolved_runbook and _needs_runbook_reference(normalized, runbook_paths, reply):
                     if observer:
                         observer("runbook_enforce", "enforcing runbook path")
@@ -856,7 +863,7 @@ class AnswerEngine:
             )
 
         if conversation_id and claims:
-            self._store_state(conversation_id, claims, summary, snapshot_used)
+            self._store_state(conversation_id, claims, summary, snapshot_used, pin_snapshot)
 
         meta = _build_meta(mode, call_count, call_cap, limit_hit, classify, tool_hint, started)
         return AnswerResult(reply, scores, meta)
@@ -1086,9 +1093,10 @@ class AnswerEngine:
         claims: list[ClaimItem],
         summary: dict[str, Any],
         snapshot: dict[str, Any] | None,
+        pin_snapshot: bool,
     ) -> None:
         snapshot_id = _snapshot_id(summary)
-        pinned_snapshot = snapshot if self._settings.snapshot_pin_enabled else None
+        pinned_snapshot = snapshot if pin_snapshot else None
         payload = {
             "updated_at": time.monotonic(),
             "claims": _claims_to_payload(claims),
