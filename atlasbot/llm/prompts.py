@@ -30,7 +30,8 @@ ROUTE_SYSTEM = (
 
 ROUTE_PROMPT = (
     "Return JSON with fields: needs_snapshot (bool), needs_kb (bool), needs_tool (bool), "
-    "answer_style (direct|insightful), follow_up (bool), question_type (metric|diagnostic|planning|open_ended)."
+    "answer_style (direct|insightful), follow_up (bool), question_type (metric|diagnostic|planning|open_ended), "
+    "focus_entity (node|class|namespace|service|cluster|unknown), focus_metric (cpu|ram|net|io|disk|load|pods|storage|unknown)."
 )
 
 DECOMPOSE_SYSTEM = (
