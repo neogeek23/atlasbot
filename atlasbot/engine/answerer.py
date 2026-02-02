@@ -1189,7 +1189,12 @@ def _expand_hottest_line(line: str) -> list[str]:
             continue
         node = match.group("node").strip()
         value = match.group("value").strip()
-        expanded.append(f"hottest_{metric}_node: {node} ({value})")
+        class_match = re.search(r"\[(?P<class>[^\]]+)\]", rest)
+        node_class = class_match.group("class").strip() if class_match else ""
+        if node_class:
+            expanded.append(f"hottest_{metric}_node: {node} [{node_class}] ({value})")
+        else:
+            expanded.append(f"hottest_{metric}_node: {node} ({value})")
     return expanded
 
 
