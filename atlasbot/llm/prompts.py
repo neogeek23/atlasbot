@@ -58,6 +58,17 @@ CHUNK_SCORE_PROMPT = (
     "Return JSON list of objects with: id, score, reason (<=12 words)."
 )
 
+METRIC_PREFIX_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Select relevant metric prefixes from the available list. "
+    + "Return JSON only."
+)
+
+METRIC_PREFIX_PROMPT = (
+    "Return JSON with field: prefixes (list). "
+    "Only use values from AvailablePrefixes."
+)
+
 TOOL_SYSTEM = (
     CLUSTER_SYSTEM
     + " Suggest a safe, read-only command that could refine the answer. "
@@ -140,6 +151,17 @@ RUNBOOK_SELECT_PROMPT = (
 
 DRAFT_SELECT_PROMPT = (
     "Pick the best draft for accuracy, clarity, and helpfulness. "
+    "Return JSON with field: best (1-based index)."
+)
+
+CANDIDATE_SELECT_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Pick the best candidate for accuracy and evidence use. "
+    + "Return JSON only."
+)
+
+CANDIDATE_SELECT_PROMPT = (
+    "Pick the best candidate for accuracy and grounding. "
     "Return JSON with field: best (1-based index)."
 )
 
