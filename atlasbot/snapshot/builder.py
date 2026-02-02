@@ -1364,6 +1364,8 @@ def _append_hottest(lines: list[str], summary: dict[str, Any]) -> None:
             value = _format_rate_bytes(entry.get("value"))
         else:
             value = _format_float(entry.get("value"))
+            if value and key in {"cpu", "ram", "disk"}:
+                value = f"{value}%"
         if node:
             label = node
             if hardware:

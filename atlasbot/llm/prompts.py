@@ -187,7 +187,9 @@ CLAIM_SYSTEM = (
 )
 
 CLAIM_MAP_PROMPT = (
-    "Return JSON with claims list; each claim: id, claim, evidence (list of {path, reason})."
+    "Return JSON with claims list; each claim: id, claim, evidence (list of {path, reason}). "
+    "If FactsUsed is provided, prefer evidence paths of the form line:<exact line> from FactsUsed. "
+    "Otherwise use SnapshotSummaryJson paths."
 )
 
 FOLLOWUP_SYSTEM = (
