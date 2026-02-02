@@ -282,6 +282,7 @@ class AnswerEngine:
                 focus_entity = "node"
 
             hotspot_override = False
+            hotspot_request = False
             snapshot_context = ""
             if classify.get("needs_snapshot"):
                 if observer:
