@@ -45,7 +45,7 @@ async def main() -> None:
     queue = QueueManager(settings, handler)
     await queue.start()
 
-    async def answer_handler(
+    async def answer_handler(  # noqa: PLR0913
         question: str,
         mode: str,
         history=None,

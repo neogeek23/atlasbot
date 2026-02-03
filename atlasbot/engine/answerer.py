@@ -17,6 +17,12 @@ from atlasbot.state.store import ClaimStore
 
 log = logging.getLogger(__name__)
 
+FOLLOWUP_SHORT_WORDS = 6
+NS_ENTRY_MIN_LEN = 2
+DEDUP_MIN_SENTENCES = 3
+TOKEN_MIN_LEN = 3
+RUNBOOK_SIMILARITY_THRESHOLD = 0.4
+
 
 class LLMLimitReached(RuntimeError):
     pass
@@ -91,7 +97,7 @@ class AnswerEngine:
         self._snapshot = snapshot
         self._store = ClaimStore(settings.state_db_path, settings.conversation_ttl_sec)
 
-    async def answer(
+    async def answer(  # noqa: C901, PLR0912, PLR0913, PLR0915
         self,
         question: str,
         *,
@@ -252,7 +258,7 @@ class AnswerEngine:
 
             if not classify.get("follow_up") and state and state.claims:
                 follow_terms = ("there", "that", "those", "these", "it", "them", "that one", "this", "former", "latter")
-                if any(term in lowered_question for term in follow_terms) or len(normalized.split()) <= 6:
+                if any(term in lowered_question for term in follow_terms) or len(normalized.split()) <= FOLLOWUP_SHORT_WORDS:
                     classify["follow_up"] = True
 
             if classify.get("follow_up") and state and state.claims:
@@ -590,7 +596,7 @@ class AnswerEngine:
         reply = await self._llm.chat(messages, model=self._settings.ollama_model)
         return AnswerResult(reply, _default_scores(), {"mode": "stock"})
 
-    async def _synthesize_answer(
+    async def _synthesize_answer(  # noqa: PLR0913
         self,
         question: str,
         subanswers: list[str],
@@ -716,7 +722,7 @@ class AnswerEngine:
         dedup_prompt = prompts.DEDUP_PROMPT + "\nDraft: " + reply
         return await call_llm(prompts.DEDUP_SYSTEM, dedup_prompt, model=plan.fast_model, tag=tag)
 
-    async def _answer_followup(
+    async def _answer_followup(  # noqa: C901, PLR0913
         self,
         question: str,
         state: ConversationState,
@@ -846,7 +852,7 @@ def _strip_followup_meta(reply: str) -> str:
     return cleaned
 
 
-def _build_meta(
+def _build_meta(  # noqa: PLR0913
     mode: str,
     call_count: int,
     call_cap: int,
@@ -1140,7 +1146,7 @@ def _hotspot_evidence(summary: dict[str, Any]) -> list[str]:
         node_class = hardware_by_node.get(node)
         ns_parts = []
         for entry in ns_map.get(node, [])[:3]:
-            if isinstance(entry, (list, tuple)) and len(entry) >= 2:
+            if isinstance(entry, (list, tuple)) and len(entry) >= NS_ENTRY_MIN_LEN:
                 ns_parts.append(f"{entry[0]}={entry[1]}")
         ns_text = ", ".join(ns_parts)
         value_text = f"{value:.2f}" if isinstance(value, (int, float)) else str(value)
@@ -1375,7 +1381,7 @@ def _strip_unknown_entities(reply: str, unknown_nodes: list[str], unknown_namesp
     return cleaned or reply
 
 
-def _lexicon_context(summary: dict[str, Any]) -> str:
+def _lexicon_context(summary: dict[str, Any]) -> str:  # noqa: C901
     if not isinstance(summary, dict):
         return ""
     lexicon = summary.get("lexicon")
@@ -1479,7 +1485,7 @@ def _needs_dedup(reply: str) -> bool:
     if not reply:
         return False
     sentences = [s.strip() for s in re.split(r"(?<=[.!?])\\s+", reply) if s.strip()]
-    if len(sentences) < 3:
+    if len(sentences) < DEDUP_MIN_SENTENCES:
         return False
     seen = set()
     for sent in sentences:
@@ -1533,7 +1539,7 @@ def _extract_keywords(
     tokens: list[str] = []
     for source in [raw_question, normalized, *sub_questions]:
         for part in re.split(r"[^a-zA-Z0-9_-]+", source.lower()):
-            if len(part) < 3 or part in stopwords:
+            if len(part) < TOKEN_MIN_LEN or part in stopwords:
                 continue
             tokens.append(part)
     if keywords:
@@ -1619,7 +1625,7 @@ def _best_runbook_match(candidate: str, allowed: list[str]) -> str | None:
         if score > best_score:
             best_score = score
             best = path
-    return best if best_score >= 0.4 else None
+    return best if best_score >= RUNBOOK_SIMILARITY_THRESHOLD else None
 
 
 def _resolve_path(data: Any, path: str) -> Any | None:

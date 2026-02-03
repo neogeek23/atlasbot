@@ -8,6 +8,8 @@ from atlasbot.config import Settings
 
 log = logging.getLogger(__name__)
 
+PVC_USAGE_CRITICAL = 90
+
 _BYTES_KB = 1024
 _BYTES_MB = 1024 * 1024
 _BYTES_GB = 1024 * 1024 * 1024
@@ -220,7 +222,10 @@ def _build_hardware_by_node(nodes_detail: list[dict[str, Any]]) -> dict[str, Any
     return {"hardware_by_node": mapping} if mapping else {}
 
 
-def _build_hardware_usage(metrics: dict[str, Any], hardware_by_node: dict[str, Any] | None) -> dict[str, Any]:
+def _build_hardware_usage(  # noqa: C901
+    metrics: dict[str, Any],
+    hardware_by_node: dict[str, Any] | None,
+) -> dict[str, Any]:
     if not isinstance(hardware_by_node, dict) or not hardware_by_node:
         return {}
     node_load = metrics.get("node_load") if isinstance(metrics.get("node_load"), list) else []
@@ -564,7 +569,7 @@ def _format_names(names: list[str]) -> str:
     return ", ".join(sorted(names))
 
 
-def _append_nodes(lines: list[str], summary: dict[str, Any]) -> None:
+def _append_nodes(lines: list[str], summary: dict[str, Any]) -> None:  # noqa: C901
     nodes = summary.get("nodes") if isinstance(summary.get("nodes"), dict) else {}
     if not nodes:
         return
@@ -781,7 +786,7 @@ def _append_namespace_nodes(lines: list[str], summary: dict[str, Any]) -> None:
         lines.append("namespace_nodes_top: " + "; ".join(parts))
 
 
-def _append_node_pods(lines: list[str], summary: dict[str, Any]) -> None:
+def _append_node_pods(lines: list[str], summary: dict[str, Any]) -> None:  # noqa: C901, PLR0912
     node_pods = summary.get("node_pods")
     if not isinstance(node_pods, list) or not node_pods:
         return
@@ -1408,7 +1413,7 @@ def _append_workloads(lines: list[str], summary: dict[str, Any]) -> None:
         lines.append("workloads_top: " + "; ".join(parts))
 
 
-def _append_topology(lines: list[str], summary: dict[str, Any]) -> None:
+def _append_topology(lines: list[str], summary: dict[str, Any]) -> None:  # noqa: C901, PLR0912
     topology = summary.get("topology") if isinstance(summary.get("topology"), dict) else {}
     if not topology:
         return
@@ -1497,7 +1502,7 @@ def _append_signals(lines: list[str], summary: dict[str, Any]) -> None:
         lines.append(f"- {detail}")
 
 
-def _append_profiles(lines: list[str], summary: dict[str, Any]) -> None:
+def _append_profiles(lines: list[str], summary: dict[str, Any]) -> None:  # noqa: C901
     profiles = summary.get("profiles") if isinstance(summary.get("profiles"), dict) else {}
     if not profiles:
         return
@@ -1584,7 +1589,7 @@ def _append_node_load_summary(lines: list[str], summary: dict[str, Any]) -> None
             lines.append("node_load_outliers: " + _format_names(names))
 
 
-def _append_hardware_usage(lines: list[str], summary: dict[str, Any]) -> None:
+def _append_hardware_usage(lines: list[str], summary: dict[str, Any]) -> None:  # noqa: C901, PLR0912
     usage = summary.get("hardware_usage_avg")
     if not isinstance(usage, list) or not usage:
         return
@@ -1661,9 +1666,11 @@ def _build_cluster_watchlist(summary: dict[str, Any]) -> dict[str, Any]:
     if flux_not_ready > 0:
         items.append(f"flux_not_ready={flux_not_ready}")
     pvc_usage = summary.get("pvc_usage_top") if isinstance(summary.get("pvc_usage_top"), list) else []
-    high_pvc = [entry for entry in pvc_usage if isinstance(entry, dict) and (entry.get("value") or 0) >= 90]
+    high_pvc = [
+        entry for entry in pvc_usage if isinstance(entry, dict) and (entry.get("value") or 0) >= PVC_USAGE_CRITICAL
+    ]
     if high_pvc:
-        items.append("pvc_usage>=90%")
+        items.append(f"pvc_usage>={PVC_USAGE_CRITICAL}%")
     return {"cluster_watchlist": items} if items else {}
 
 
@@ -1695,7 +1702,10 @@ def _capacity_headroom_parts(entries: list[dict[str, Any]]) -> list[str]:
     return parts
 
 
-def _append_namespace_capacity_summary(lines: list[str], summary: dict[str, Any]) -> None:  # noqa: C901
+def _append_namespace_capacity_summary(  # noqa: C901, PLR0912
+    lines: list[str],
+    summary: dict[str, Any],
+) -> None:
     cap = summary.get("namespace_capacity_summary")
     if not isinstance(cap, dict) or not cap:
         return
@@ -1784,7 +1794,7 @@ def _append_lexicon(lines: list[str], summary: dict[str, Any]) -> None:
             lines.append(f"lexicon_alias: {key} => {value}")
 
 
-def _append_cross_stats(lines: list[str], summary: dict[str, Any]) -> None:
+def _append_cross_stats(lines: list[str], summary: dict[str, Any]) -> None:  # noqa: C901
     cross_stats = summary.get("cross_stats")
     if not isinstance(cross_stats, dict):
         return
@@ -1841,7 +1851,7 @@ def _append_cross_stats(lines: list[str], summary: dict[str, Any]) -> None:
             lines.append(f"cross_pvc_usage: {namespace}/{pvc} used={_format_float(used)}")
 
 
-def summary_text(snapshot: dict[str, Any] | None) -> str:
+def summary_text(snapshot: dict[str, Any] | None) -> str:  # noqa: PLR0915
     summary = build_summary(snapshot)
     if not summary:
         return ""
