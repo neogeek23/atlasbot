@@ -134,8 +134,11 @@ EVIDENCE_GUARD_SYSTEM = (
 
 EVIDENCE_GUARD_PROMPT = (
     "Rewrite the draft to only include claims supported by FactsUsed. "
+    "If FactsUsed lists explicit values (for example hardware_nodes or node_arch), "
+    "use those exact values and do not invert or reinterpret them. "
     "If the draft mentions pressure/overload/headroom without evidence, remove it. "
-    "If the draft mentions nodes not in FactsUsed, remove those statements. "
+    "If the draft mentions nodes not present in FactsUsed, remove those statements. "
+    "If the draft contradicts FactsUsed, correct it to match FactsUsed. "
     "Return the corrected answer only."
 )
 
