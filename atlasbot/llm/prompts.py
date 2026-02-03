@@ -126,6 +126,19 @@ EVIDENCE_FIX_PROMPT = (
     "If AllowedNamespaces are provided, remove or correct any namespaces not in the list. "
 )
 
+EVIDENCE_GUARD_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Remove unsupported claims and ensure every node-specific or pressure-related statement is backed by FactsUsed. "
+    + "If FactsUsed is insufficient, answer briefly and say the data is not present."
+)
+
+EVIDENCE_GUARD_PROMPT = (
+    "Rewrite the draft to only include claims supported by FactsUsed. "
+    "If the draft mentions pressure/overload/headroom without evidence, remove it. "
+    "If the draft mentions nodes not in FactsUsed, remove those statements. "
+    "Return the corrected answer only."
+)
+
 RUNBOOK_ENFORCE_SYSTEM = (
     CLUSTER_SYSTEM
     + " Ensure the answer includes the required runbook path. "
