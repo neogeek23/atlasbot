@@ -119,13 +119,12 @@ spec:
             sh 'git config --global --add safe.directory /home/jenkins/agent/workspace/atlasbot'
             def semver = sh(returnStdout: true, script: 'git describe --tags --exact-match || true').trim()
             if (!semver) {
-              def offset = sh(returnStdout: true, script: 'cat VERSION_OFFSET 2>/dev/null || true').trim()
-              if (!offset) {
-                offset = "0"
+              def base = sh(returnStdout: true, script: 'cat VERSION_BASE 2>/dev/null || true').trim()
+              if (!base) {
+                base = "0.1.0"
               }
               def count = sh(returnStdout: true, script: 'git rev-list --count HEAD').trim()
-              def versionNum = count.toInteger() + offset.toInteger()
-              semver = "0.1.0-${versionNum}"
+              semver = "${base}-${count}"
             }
             sh "echo SEMVER=${semver} > build.env"
           }
