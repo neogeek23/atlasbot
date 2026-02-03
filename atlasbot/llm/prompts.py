@@ -243,12 +243,58 @@ FACT_SELECT_SYSTEM = (
 
 FACT_SELECT_PROMPT = (
     "Pick up to {max_lines} lines from Candidates that best answer the question. "
-    "If the question asks for highest/hottest and Candidates include a line starting with 'hottest:', you must include that line. "
-    "If Candidates include hottest_*_node lines, prefer those for node hottest questions. "
-    "If the question mentions nodes and a 'hottest:' line exists, prefer node-level facts over pod-level lines. "
-    "Avoid pod_* lines unless the question explicitly mentions pods. "
-    "Exclude lexicon/definition lines; choose lines with concrete numeric values. "
-    "Return JSON with field: lines (list of strings). If none apply, return {{\"lines\": []}}."
+    "Prefer lines with concrete numeric values or explicit identifiers. "
+    "Avoid purely definitional lines unless the question asks for definitions. "
+    "Return JSON with field: lines (list of strings). If none apply, return {\"lines\": []}."
+)
+
+FACT_TYPES_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Identify the minimal fact types needed from the snapshot to answer the question. "
+    + "Return JSON only."
+)
+
+FACT_TYPES_PROMPT = (
+    "Return JSON with field: fact_types (list of short noun phrases). "
+    "Keep each entry short and concrete (e.g., \"node pressure flags\", \"hardware class counts\", \"postgres connections\")."
+)
+
+SIGNAL_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Translate fact types into signals or cues likely present in snapshot lines. "
+    + "Return JSON only."
+)
+
+SIGNAL_PROMPT = (
+    "Question: {question}\nFactTypes: {fact_types}\n"
+    "Return JSON with field: signals (list). "
+    "Signals should be brief phrases or tokens that might appear in snapshot lines."
+)
+
+CHUNK_SCAN_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Select exact lines from the chunk that match the needed signals. "
+    + "Return JSON only."
+)
+
+CHUNK_SCAN_PROMPT = (
+    "Signals: {signals}\n"
+    "Lines:\n{lines}\n"
+    "Return JSON with field: lines (list of exact lines from Lines)."
+)
+
+FACT_PRUNE_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Prune candidate lines to the smallest set that answers the question. "
+    + "Return JSON only."
+)
+
+FACT_PRUNE_PROMPT = (
+    "Question: {question}\n"
+    "Candidates:\n{candidates}\n"
+    "Return JSON with field: lines (list). "
+    "Pick up to {max_lines} lines that best answer the question. "
+    "Return an empty list if none apply."
 )
 
 SELECT_CLAIMS_PROMPT = (
