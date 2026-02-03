@@ -58,7 +58,7 @@ spec:
       emptyDir: {}
     - name: harbor-config
       secret:
-        secretName: harbor-regcred
+        secretName: harbor-bstein-robot
         items:
           - key: .dockerconfigjson
             path: config.json
