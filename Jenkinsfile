@@ -116,6 +116,7 @@ spec:
       steps {
         container('builder') {
           script {
+            sh 'git config --global --add safe.directory /home/jenkins/agent/workspace/atlasbot'
             def semver = sh(returnStdout: true, script: 'git describe --tags --exact-match || true').trim()
             if (!semver) {
               semver = sh(returnStdout: true, script: 'git rev-list --count HEAD').trim()
