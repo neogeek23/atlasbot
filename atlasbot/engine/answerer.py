@@ -2349,7 +2349,7 @@ def _reply_matches_metric_facts(reply: str, metric_facts: list[str], tokens: lis
         for match in value_pattern.findall(line):
             fact_numbers.add(match)
     if not fact_numbers:
-        return True
+        return False
     return bool(reply_numbers & fact_numbers)
 
 
