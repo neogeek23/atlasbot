@@ -5,6 +5,7 @@ import math
 import re
 import time
 import difflib
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from typing import Any, Callable
 
