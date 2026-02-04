@@ -335,6 +335,12 @@ class AnswerEngine:
                 if observer:
                     observer("retrieve", "scoring chunks")
                 chunks = _chunk_lines(summary_lines, plan.chunk_lines)
+                kb_lines = self._kb.chunk_lines() if self._kb else []
+                if kb_lines:
+                    kb_chunks = _chunk_lines(kb_lines, plan.chunk_lines)
+                    for idx, chunk in enumerate(kb_chunks):
+                        chunk["id"] = f"k{idx}"
+                    chunks.extend(kb_chunks)
                 metric_keys: list[str] = []
                 must_chunk_ids: list[str] = []
                 metric_task = None
@@ -2092,6 +2098,21 @@ def _format_direct_metric_line(line: str) -> str:
         key = key.strip().replace("_", " ")
         value = value.strip()
         if value:
+            if key == "nodes":
+                parts = [p.strip() for p in value.split(",") if p.strip()]
+                total = None
+                rest: list[str] = []
+                for part in parts:
+                    if part.startswith("total="):
+                        total = part.split("=", 1)[1]
+                    else:
+                        rest.append(part.replace("_", " "))
+                if total:
+                    if rest:
+                        return f"Atlas has {total} total nodes ({'; '.join(rest)})."
+                    return f"Atlas has {total} total nodes."
+            if key in {"nodes total", "nodes_total"}:
+                return f"Atlas has {value} total nodes."
             return f"{key} is {value}."
     return line
 

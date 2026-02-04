@@ -71,3 +71,46 @@ class KnowledgeBase:
             if path:
                 paths.append(str(path))
         return paths[:limit]
+
+    def chunk_lines(self, *, max_files: int = 20, max_chars: int = 6000) -> list[str]:
+        self.load()
+        lines: list[str] = []
+        if not self._base:
+            return lines
+        # Prefer curated catalog JSON if present.
+        if self._atlas:
+            try:
+                atlas_json = json.dumps(self._atlas, indent=2)
+                lines.append("KB: atlas.json")
+                lines.extend(atlas_json.splitlines())
+            except Exception:
+                pass
+        if self._runbooks:
+            lines.append("KB: runbooks.json")
+            for entry in self._runbooks:
+                if not isinstance(entry, dict):
+                    continue
+                title = entry.get("title")
+                path = entry.get("path")
+                if title and path:
+                    lines.append(f"- {title} ({path})")
+        # Include markdown/text sources as additional chunks.
+        if len(lines) >= max_chars:
+            return lines
+        files = sorted(self._base.rglob("*.md")) + sorted(self._base.rglob("*.txt"))
+        for path in files:
+            if len(lines) >= max_chars:
+                break
+            if len(lines) > max_files * 50:
+                break
+            try:
+                text = path.read_text(encoding="utf-8", errors="ignore")
+            except Exception:
+                continue
+            if not text:
+                continue
+            lines.append(f"KB File: {path.relative_to(self._base)}")
+            lines.extend(text.splitlines())
+            if sum(len(line) for line in lines) >= max_chars:
+                break
+        return lines
