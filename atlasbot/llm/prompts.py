@@ -69,6 +69,20 @@ METRIC_PREFIX_PROMPT = (
     "Only use values from AvailablePrefixes."
 )
 
+METRIC_KEYS_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Select the metric keys required to answer the question. "
+    + "Return JSON only."
+)
+
+METRIC_KEYS_PROMPT = (
+    "AvailableKeys:\n{available}\n\n"
+    "Return JSON with field: keys (list). "
+    "Choose only keys needed to answer the question. "
+    "If none apply, return an empty list. "
+    "Limit to at most {max_keys} keys."
+)
+
 TOOL_SYSTEM = (
     CLUSTER_SYSTEM
     + " Suggest a safe, read-only command that could refine the answer. "
