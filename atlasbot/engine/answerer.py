@@ -1313,10 +1313,57 @@ async def _select_metric_chunks(
         selected = _merge_metric_keys(selected, candidate_keys, max_keys)
     if not selected and candidate_keys:
         selected = candidate_keys[:max_keys]
+    if available_keys:
+        missing = await _validate_metric_keys(
+            call_llm,
+            question,
+            sub_questions,
+            selected,
+            available_keys,
+            plan,
+        )
+        if missing:
+            selected = _merge_metric_keys(selected, missing, max_keys)
     if not selected:
         return [], []
     ids = _chunk_ids_for_keys(chunks, selected)
     return selected, ids
+
+
+async def _validate_metric_keys(
+    call_llm: Callable[..., Awaitable[str]],
+    question: str,
+    sub_questions: list[str],
+    selected: list[str],
+    available: list[str],
+    plan: ModePlan,
+) -> list[str]:
+    if not available:
+        return []
+    cap = max(12, plan.max_subquestions * 4)
+    available_list = available[:cap]
+    prompt = prompts.METRIC_KEYS_VALIDATE_PROMPT.format(
+        question=question,
+        sub_questions=json.dumps(sub_questions),
+        selected=json.dumps(selected),
+        available="\n".join(available_list),
+    )
+    raw = await call_llm(
+        prompts.METRIC_KEYS_VALIDATE_SYSTEM,
+        prompt,
+        model=plan.fast_model,
+        tag="metric_keys_validate",
+    )
+    parsed = _parse_json_block(raw, fallback={})
+    items = parsed.get("missing") if isinstance(parsed, dict) else []
+    if not isinstance(items, list):
+        return []
+    available_set = set(available_list)
+    out: list[str] = []
+    for item in items:
+        if isinstance(item, str) and item in available_set and item not in out:
+            out.append(item)
+    return out
 
 
 def _metric_ctx_values(ctx: dict[str, Any]) -> tuple[list[str], str, list[str], list[str], set[str]]:

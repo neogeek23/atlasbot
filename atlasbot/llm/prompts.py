@@ -83,6 +83,22 @@ METRIC_KEYS_PROMPT = (
     "Limit to at most {max_keys} keys."
 )
 
+METRIC_KEYS_VALIDATE_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Verify whether selected metric keys cover the question. "
+    + "Only reference keys from the provided list. "
+    + "Return JSON with field: missing (list)."
+)
+
+METRIC_KEYS_VALIDATE_PROMPT = (
+    "Question: {question}\n"
+    "SubQuestions: {sub_questions}\n"
+    "SelectedKeys: {selected}\n\n"
+    "AvailableKeys:\n{available}\n\n"
+    "Return JSON with field: missing (list). "
+    "List any keys from AvailableKeys that are needed but missing."
+)
+
 TOOL_SYSTEM = (
     CLUSTER_SYSTEM
     + " Suggest a safe, read-only command that could refine the answer. "
