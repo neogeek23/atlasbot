@@ -2094,44 +2094,65 @@ def _format_direct_metric_line(line: str) -> str:
     if not line:
         return ""
     if ":" in line:
-        key, value = line.split(":", 1)
+        formatted = _format_colon_metric(line)
+        if formatted:
+            return formatted
+    if "=" in line:
+        formatted = _format_equals_metric(line)
+        if formatted:
+            return formatted
+    return line
+
+
+def _format_colon_metric(line: str) -> str | None:
+    key, value = line.split(":", 1)
+    key = key.strip().replace("_", " ")
+    value = value.strip()
+    if not value:
+        return None
+    if key == "nodes":
+        formatted = _format_nodes_value(value)
+        if formatted:
+            return formatted
+    if key in {"nodes total", "nodes_total"}:
+        return f"Atlas has {value} total nodes."
+    return f"{key} is {value}."
+
+
+def _format_equals_metric(line: str) -> str | None:
+    pairs: list[str] = []
+    for part in line.split(","):
+        if "=" not in part:
+            continue
+        key, value = part.split("=", 1)
         key = key.strip().replace("_", " ")
         value = value.strip()
-        if value:
-            if key == "nodes":
-                parts = [p.strip() for p in value.split(",") if p.strip()]
-                total = None
-                rest: list[str] = []
-                for part in parts:
-                    if part.startswith("total="):
-                        total = part.split("=", 1)[1]
-                    else:
-                        rest.append(part.replace("_", " "))
-                if total:
-                    if rest:
-                        return f"Atlas has {total} total nodes ({'; '.join(rest)})."
-                    return f"Atlas has {total} total nodes."
-            if key in {"nodes total", "nodes_total"}:
-                return f"Atlas has {value} total nodes."
-            return f"{key} is {value}."
-    if "=" in line:
-        pairs: list[str] = []
-        for part in line.split(","):
-            if "=" not in part:
-                continue
-            k, v = part.split("=", 1)
-            k = k.strip().replace("_", " ")
-            v = v.strip()
-            if not v:
-                continue
-            if k in {"nodes total", "nodes_total"}:
-                return f"Atlas has {v} total nodes."
-            pairs.append(f"{k} is {v}")
-        if pairs:
-            if len(pairs) == 1:
-                return f"{pairs[0]}."
-            return "; ".join(pairs) + "."
-    return line
+        if not value:
+            continue
+        if key in {"nodes total", "nodes_total"}:
+            return f"Atlas has {value} total nodes."
+        pairs.append(f"{key} is {value}")
+    if not pairs:
+        return None
+    if len(pairs) == 1:
+        return f"{pairs[0]}."
+    return "; ".join(pairs) + "."
+
+
+def _format_nodes_value(value: str) -> str | None:
+    parts = [p.strip() for p in value.split(",") if p.strip()]
+    total = None
+    rest: list[str] = []
+    for part in parts:
+        if part.startswith("total="):
+            total = part.split("=", 1)[1]
+        else:
+            rest.append(part.replace("_", " "))
+    if not total:
+        return None
+    if rest:
+        return f"Atlas has {total} total nodes ({'; '.join(rest)})."
+    return f"Atlas has {total} total nodes."
 
 
 def _global_facts(lines: list[str]) -> list[str]:

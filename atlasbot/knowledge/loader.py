@@ -78,35 +78,52 @@ class KnowledgeBase:
 
     def chunk_lines(self, *, max_files: int = 20, max_chars: int = 6000) -> list[str]:
         self.load()
-        lines: list[str] = []
         if not self._base:
+            return []
+        lines: list[str] = []
+        self._append_summary(lines)
+        self._append_catalog(lines, max_chars)
+        if not self._within_limit(lines, max_chars):
             return lines
+        self._append_runbooks(lines)
+        if not self._within_limit(lines, max_chars):
+            return lines
+        self._append_files(lines, max_files=max_files, max_chars=max_chars)
+        return lines
+
+    def _append_summary(self, lines: list[str]) -> None:
         summary = self.summary()
         if summary:
             lines.append(f"KB Summary: {summary}")
-        # Prefer curated catalog JSON if present.
-        if self._atlas:
-            try:
-                atlas_json = json.dumps(self._atlas, indent=2)
-                lines.append("KB: atlas.json")
-                lines.extend(atlas_json.splitlines())
-            except Exception:
-                pass
-        if self._runbooks:
-            lines.append("KB: runbooks.json")
-            for entry in self._runbooks:
-                if not isinstance(entry, dict):
-                    continue
-                title = entry.get("title")
-                path = entry.get("path")
-                if title and path:
-                    lines.append(f"- {title} ({path})")
-        # Include markdown/text sources as additional chunks.
-        if len(lines) >= max_chars:
-            return lines
+
+    def _append_catalog(self, lines: list[str], max_chars: int) -> None:
+        if not self._atlas:
+            return
+        if not self._within_limit(lines, max_chars):
+            return
+        try:
+            atlas_json = json.dumps(self._atlas, indent=2)
+        except Exception:
+            return
+        lines.append("KB: atlas.json")
+        lines.extend(atlas_json.splitlines())
+
+    def _append_runbooks(self, lines: list[str]) -> None:
+        if not self._runbooks:
+            return
+        lines.append("KB: runbooks.json")
+        for entry in self._runbooks:
+            if not isinstance(entry, dict):
+                continue
+            title = entry.get("title")
+            path = entry.get("path")
+            if title and path:
+                lines.append(f"- {title} ({path})")
+
+    def _append_files(self, lines: list[str], *, max_files: int, max_chars: int) -> None:
         files = sorted(self._base.rglob("*.md")) + sorted(self._base.rglob("*.txt"))
         for path in files:
-            if len(lines) >= max_chars:
+            if not self._within_limit(lines, max_chars):
                 break
             if len(lines) > max_files * 50:
                 break
@@ -118,6 +135,7 @@ class KnowledgeBase:
                 continue
             lines.append(f"KB File: {path.relative_to(self._base)}")
             lines.extend(text.splitlines())
-            if sum(len(line) for line in lines) >= max_chars:
-                break
-        return lines
+
+    @staticmethod
+    def _within_limit(lines: list[str], max_chars: int) -> bool:
+        return sum(len(line) for line in lines) < max_chars
