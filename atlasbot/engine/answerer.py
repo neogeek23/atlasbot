@@ -285,6 +285,10 @@ class AnswerEngine:
             metric_terms = ("cpu", "ram", "memory", "net", "network", "io", "disk", "load", "usage", "pod", "pods", "namespace")
             if any(term in lowered_question for term in hottest_terms) and any(term in lowered_question for term in metric_terms):
                 classify["question_type"] = "metric"
+            baseline_terms = ("baseline", "delta", "trend", "increase", "decrease", "drop", "spike", "regression", "change")
+            if any(term in lowered_question for term in baseline_terms) and any(term in lowered_question for term in metric_terms):
+                classify["question_type"] = "metric"
+                classify["needs_snapshot"] = True
 
             if not classify.get("follow_up") and state and state.claims:
                 follow_terms = ("there", "that", "those", "these", "it", "them", "that one", "this", "former", "latter")

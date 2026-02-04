@@ -26,6 +26,7 @@ ROUTE_SYSTEM = (
     + "Assume questions are about the Titan Lab Atlas Kubernetes cluster unless the user explicitly asks about something else. "
     + "Prefer snapshot evidence when available. "
     + "If the question asks for hottest/highest/lowest CPU/RAM/NET/IO/Disk nodes, mark it as a metric question and require snapshot evidence. "
+    + "If the question asks about baselines, deltas, trends, increases/decreases, drops, spikes, or time-based comparisons, mark it as metric or diagnostic and require snapshot evidence. "
     + "Return JSON only."
 )
 
