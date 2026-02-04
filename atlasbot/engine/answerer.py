@@ -1679,7 +1679,7 @@ def _lines_for_metric_keys(lines: list[str], keys: list[str], max_lines: int = 0
     selected: list[str] = []
     for line in lines:
         for prefix in prefixes:
-            if line.startswith(prefix):
+            if prefix in line:
                 selected.append(line)
                 break
         if max_lines and len(selected) >= max_lines:
