@@ -2114,6 +2114,23 @@ def _format_direct_metric_line(line: str) -> str:
             if key in {"nodes total", "nodes_total"}:
                 return f"Atlas has {value} total nodes."
             return f"{key} is {value}."
+    if "=" in line:
+        pairs: list[str] = []
+        for part in line.split(","):
+            if "=" not in part:
+                continue
+            k, v = part.split("=", 1)
+            k = k.strip().replace("_", " ")
+            v = v.strip()
+            if not v:
+                continue
+            if k in {"nodes total", "nodes_total"}:
+                return f"Atlas has {v} total nodes."
+            pairs.append(f"{k} is {v}")
+        if pairs:
+            if len(pairs) == 1:
+                return f"{pairs[0]}."
+            return "; ".join(pairs) + "."
     return line
 
 

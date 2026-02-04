@@ -41,6 +41,10 @@ class KnowledgeBase:
             parts.append(f"Cluster: {cluster}.")
         if services:
             parts.append(f"Services indexed: {len(services)}.")
+        if isinstance(self._atlas, dict):
+            keys = [key for key in self._atlas.keys() if key not in {"sources"}]
+            if keys:
+                parts.append(f"Atlas keys: {', '.join(sorted(keys)[:8])}.")
         return " ".join(parts)
 
     def runbook_titles(self, *, limit: int = 5) -> str:
@@ -77,6 +81,9 @@ class KnowledgeBase:
         lines: list[str] = []
         if not self._base:
             return lines
+        summary = self.summary()
+        if summary:
+            lines.append(f"KB Summary: {summary}")
         # Prefer curated catalog JSON if present.
         if self._atlas:
             try:
