@@ -1729,6 +1729,7 @@ def _spine_answer(intent: IntentMatch, spine_line: str | None) -> str | None:
         "nodes_count": _spine_nodes_answer,
         "nodes_ready": _spine_nodes_answer,
         "nodes_non_rpi": _spine_non_rpi_answer,
+        "hardware_mix": _spine_hardware_answer,
         "postgres_connections": _spine_postgres_answer,
         "postgres_hottest": _spine_postgres_answer,
         "namespace_most_pods": _spine_namespace_answer,
@@ -1756,6 +1757,10 @@ def _spine_non_rpi_answer(line: str) -> str:
         non_rpi.extend(nodes)
     if non_rpi:
         return "Non‑Raspberry Pi nodes: " + ", ".join(non_rpi) + "."
+    return line
+
+
+def _spine_hardware_answer(line: str) -> str:
     return line
 
 
@@ -1799,15 +1804,20 @@ def _spine_from_summary(summary: dict[str, Any]) -> dict[str, str]:
 def _spine_from_counts(summary: dict[str, Any]) -> dict[str, str]:
     counts = summary.get("counts") if isinstance(summary.get("counts"), dict) else {}
     inventory = summary.get("inventory") if isinstance(summary.get("inventory"), dict) else {}
+    nodes = summary.get("nodes") if isinstance(summary.get("nodes"), dict) else {}
     workers = inventory.get("workers") if isinstance(inventory.get("workers"), dict) else {}
-    total = counts.get("nodes_total")
-    ready = counts.get("nodes_ready")
-    not_ready = None
-    if isinstance(inventory.get("not_ready_names"), list):
+    total = nodes.get("total")
+    ready = nodes.get("ready")
+    not_ready = nodes.get("not_ready")
+    if total is None:
+        total = counts.get("nodes_total")
+    if ready is None:
+        ready = counts.get("nodes_ready")
+    if not_ready is None and isinstance(inventory.get("not_ready_names"), list):
         not_ready = len(inventory.get("not_ready_names") or [])
     workers_ready = workers.get("ready")
     workers_total = workers.get("total")
-    if total is None and ready is None:
+    if total is None and ready is None and not_ready is None:
         return {}
     parts = []
     if total is not None:
