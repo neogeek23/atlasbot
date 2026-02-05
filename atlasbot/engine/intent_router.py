@@ -33,33 +33,34 @@ def route_intent(question: str) -> IntentMatch | None:
     if not text:
         return None
 
-    if re.search(_COUNT_TERMS, text) and (re.search(_NODE_TERMS, text) or "cluster" in text):
-        return IntentMatch("nodes_count", 90)
-    if re.search(_READY_TERMS, text) and (re.search(_NODE_TERMS, text) or "cluster" in text or "workers" in text):
-        return IntentMatch("nodes_ready", 85)
-    if re.search(_NON_RPI_TERMS, text) and (re.search(_NODE_TERMS, text) or "cluster" in text):
-        return IntentMatch("nodes_non_rpi", 80)
+    def _has(pattern: str) -> bool:
+        return bool(re.search(pattern, text))
 
-    if re.search(_HOTTEST_TERMS, text) and re.search(_CPU_TERMS, text):
-        return IntentMatch("hottest_cpu", 80)
-    if re.search(_HOTTEST_TERMS, text) and re.search(_RAM_TERMS, text):
-        return IntentMatch("hottest_ram", 80)
-    if re.search(_HOTTEST_TERMS, text) and re.search(_NET_TERMS, text):
-        return IntentMatch("hottest_net", 80)
-    if re.search(_HOTTEST_TERMS, text) and re.search(_IO_TERMS, text):
-        return IntentMatch("hottest_io", 80)
-    if re.search(_HOTTEST_TERMS, text) and re.search(_DISK_TERMS, text):
-        return IntentMatch("hottest_disk", 80)
+    def _all(*patterns: str) -> bool:
+        return all(_has(pat) for pat in patterns)
 
-    if re.search(_PG_TERMS, text) and re.search(_CONN_TERMS, text):
-        return IntentMatch("postgres_connections", 80)
-    if re.search(_PG_TERMS, text) and re.search(_DB_HOT_TERMS, text):
-        return IntentMatch("postgres_hottest", 75)
+    def _any(*patterns: str) -> bool:
+        return any(_has(pat) for pat in patterns)
 
-    if re.search(_NAMESPACE_TERMS, text) and re.search(_PODS_TERMS, text):
-        return IntentMatch("namespace_most_pods", 75)
+    intents = [
+        (lambda: _all(_COUNT_TERMS) and (_has(_NODE_TERMS) or "cluster" in text), IntentMatch("nodes_count", 90)),
+        (
+            lambda: _all(_READY_TERMS) and (_any(_NODE_TERMS) or "cluster" in text or "workers" in text),
+            IntentMatch("nodes_ready", 85),
+        ),
+        (lambda: _all(_NON_RPI_TERMS) and (_any(_NODE_TERMS) or "cluster" in text), IntentMatch("nodes_non_rpi", 80)),
+        (lambda: _all(_HOTTEST_TERMS, _CPU_TERMS), IntentMatch("hottest_cpu", 80)),
+        (lambda: _all(_HOTTEST_TERMS, _RAM_TERMS), IntentMatch("hottest_ram", 80)),
+        (lambda: _all(_HOTTEST_TERMS, _NET_TERMS), IntentMatch("hottest_net", 80)),
+        (lambda: _all(_HOTTEST_TERMS, _IO_TERMS), IntentMatch("hottest_io", 80)),
+        (lambda: _all(_HOTTEST_TERMS, _DISK_TERMS), IntentMatch("hottest_disk", 80)),
+        (lambda: _all(_PG_TERMS, _CONN_TERMS), IntentMatch("postgres_connections", 80)),
+        (lambda: _all(_PG_TERMS, _DB_HOT_TERMS), IntentMatch("postgres_hottest", 75)),
+        (lambda: _all(_NAMESPACE_TERMS, _PODS_TERMS), IntentMatch("namespace_most_pods", 75)),
+        (lambda: _all(_PRESSURE_TERMS, _NODE_TERMS), IntentMatch("pressure_summary", 70)),
+    ]
 
-    if re.search(_PRESSURE_TERMS, text) and re.search(_NODE_TERMS, text):
-        return IntentMatch("pressure_summary", 70)
-
+    for predicate, result in intents:
+        if predicate():
+            return result
     return None
