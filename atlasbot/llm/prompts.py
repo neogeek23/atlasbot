@@ -231,6 +231,19 @@ DRAFT_SELECT_PROMPT = (
     "Return JSON with field: best (1-based index)."
 )
 
+CONTRADICTION_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Judge whether Draft or FactsUsed is more correct. "
+    + "Return JSON only."
+)
+
+CONTRADICTION_PROMPT = (
+    "Question: {question}\n"
+    "Draft: {draft}\n"
+    "FactsUsed:\n{facts}\n\n"
+    "Return JSON: {\"use_facts\": true|false, \"confidence\": 0-100, \"reason\": \"...\"}"
+)
+
 CANDIDATE_SELECT_SYSTEM = (
     CLUSTER_SYSTEM
     + " Pick the best candidate for accuracy and evidence use. "
