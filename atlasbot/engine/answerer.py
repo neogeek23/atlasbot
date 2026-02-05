@@ -764,7 +764,7 @@ class AnswerEngine:
                 if not metric_facts or not _has_keyword_overlap(metric_facts, keyword_tokens):
                     best_line = _best_keyword_line(summary_lines, keyword_tokens)
                     if best_line:
-                        reply = f"From the latest snapshot: {best_line}."
+                        reply = f"Latest metrics: {best_line}."
             if (classify.get("question_type") in {"metric", "diagnostic"} or force_metric) and metric_facts:
                 best_line = None
                 lowered_keywords = [kw.lower() for kw in keyword_tokens if kw]
@@ -777,7 +777,20 @@ class AnswerEngine:
                 reply_numbers = set(re.findall(r"\d+(?:\.\d+)?", reply))
                 fact_numbers = set(re.findall(r"\d+(?:\.\d+)?", " ".join(metric_facts)))
                 if not reply_numbers or (fact_numbers and not (reply_numbers & fact_numbers)):
-                    reply = f"From the latest snapshot: {best_line}."
+                    reply = f"Latest metrics: {best_line}."
+
+            if _should_use_insight_guard(classify):
+                if observer:
+                    observer("insight_guard", "checking for concrete signals")
+                reply = await _apply_insight_guard(
+                    normalized,
+                    reply,
+                    classify,
+                    context,
+                    plan,
+                    call_llm,
+                    metric_facts or key_facts,
+                )
 
             if plan.use_critic:
                 if observer:
@@ -822,6 +835,9 @@ class AnswerEngine:
                 "atlasbot_answer",
                 extra={"extra": {"mode": mode, "seconds": elapsed, "llm_calls": call_count, "limit": call_cap, "limit_hit": limit_hit}},
             )
+
+        if limit_hit and "run limitless" not in reply.lower():
+            reply = reply.rstrip() + "\n\nNote: I hit my reasoning limit. Ask again with 'Run limitless' for a deeper pass."
 
         if conversation_id and claims:
             self._store_state(conversation_id, claims, summary, snapshot_used, pin_snapshot)
@@ -2423,6 +2439,46 @@ def _needs_evidence_fix(reply: str, classify: dict[str, Any]) -> bool:
     if classify.get("question_type") in {"metric", "diagnostic"} and not re.search(r"\d", reply):
         return True
     return False
+
+
+def _should_use_insight_guard(classify: dict[str, Any]) -> bool:
+    style = (classify.get("answer_style") or "").strip().lower()
+    qtype = (classify.get("question_type") or "").strip().lower()
+    return style == "insightful" or qtype in {"open_ended", "planning"}
+
+
+async def _apply_insight_guard(
+    question: str,
+    reply: str,
+    classify: dict[str, Any],
+    context: str,
+    plan: ModePlan,
+    call_llm: Callable[..., Awaitable[str]],
+    facts: list[str],
+) -> str:
+    if not reply or not _should_use_insight_guard(classify):
+        return reply
+    guard_prompt = prompts.INSIGHT_GUARD_PROMPT.format(question=question, answer=reply)
+    guard_raw = await call_llm(
+        prompts.INSIGHT_GUARD_SYSTEM,
+        guard_prompt,
+        context=context,
+        model=plan.fast_model,
+        tag="insight_guard",
+    )
+    guard = _parse_json_block(guard_raw, fallback={})
+    if guard.get("ok") is True:
+        return reply
+    fix_prompt = prompts.INSIGHT_FIX_PROMPT.format(question=question, answer=reply)
+    if facts:
+        fix_prompt = fix_prompt + "\nFacts:\n" + "\n".join(facts[:6])
+    return await call_llm(
+        prompts.INSIGHT_FIX_SYSTEM,
+        fix_prompt,
+        context=context,
+        model=plan.model,
+        tag="insight_fix",
+    )
 
 
 def _reply_matches_metric_facts(reply: str, metric_facts: list[str], tokens: list[str] | set[str] | None = None) -> bool:

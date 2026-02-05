@@ -134,7 +134,8 @@ SYNTHESIZE_SYSTEM = (
 SYNTHESIZE_PROMPT = (
     "Write a final response to the user. "
     "Use sub-answers as evidence, avoid raw metric dumps unless asked. "
-    "If Style is insightful or the question is open-ended, choose 1-2 salient points and explain why they stand out. "
+    "If Style is insightful or the question is open-ended, choose at least 2 salient points (or 1 if only one exists) "
+    "and explain why they stand out. "
     "If Style is direct, answer concisely with the specific value requested."
 )
 
@@ -171,6 +172,35 @@ EVIDENCE_GUARD_PROMPT = (
     "If the draft mentions nodes not present in FactsUsed, remove those statements. "
     "If the draft contradicts FactsUsed, correct it to match FactsUsed. "
     "Return the corrected answer only."
+)
+
+INSIGHT_GUARD_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Check if an open-ended answer includes at least two concrete signals. "
+    + "Return JSON only."
+)
+
+INSIGHT_GUARD_PROMPT = (
+    "Question: {question}\n"
+    "Answer: {answer}\n\n"
+    "Return JSON with fields: ok (bool), reason (string). "
+    "ok=true only if the answer includes at least two concrete signals with what+where+evidence "
+    "(metric name + value or explicit condition)."
+)
+
+INSIGHT_FIX_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Rewrite the answer to be insightful and grounded for open-ended questions. "
+    + "Include at least two concrete signals with what+where+evidence. "
+    + "If nothing stands out, say so explicitly, then mention two most notable normal signals with evidence. "
+    + "Return the answer only."
+)
+
+INSIGHT_FIX_PROMPT = (
+    "Question: {question}\n"
+    "Draft: {answer}\n"
+    "If Facts are provided, use them. "
+    "Avoid saying 'based on the snapshot' or 'based on the context'."
 )
 
 RUNBOOK_ENFORCE_SYSTEM = (

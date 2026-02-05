@@ -146,14 +146,27 @@ class MatrixBot:
             latest["note"] = note
 
         async def heartbeat() -> None:
+            last_note = ""
+            last_sent = 0.0
             while not stop.is_set():
                 await asyncio.sleep(self._settings.thinking_interval_sec)
                 if stop.is_set():
                     break
-                note = (latest.get("note") or "thinking").strip()
-                snippet = note[:32]
-                msg = f"Still thinking ({snippet})…"
-                await self._client.send_message(token, room_id, msg)
+                note = (latest.get("note") or latest.get("stage") or "thinking").strip()
+                if not note:
+                    note = "thinking"
+                snippet = note[:64]
+                now = time.monotonic()
+                should_send = False
+                if snippet and snippet != last_note:
+                    should_send = True
+                elif now - last_sent >= max(60.0, self._settings.thinking_interval_sec * 2):
+                    should_send = True
+                if should_send:
+                    msg = f"Still thinking — {snippet}…"
+                    await self._client.send_message(token, room_id, msg)
+                    last_note = snippet
+                    last_sent = now
 
         task = asyncio.create_task(heartbeat())
         started = time.monotonic()
