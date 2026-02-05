@@ -110,6 +110,8 @@ class ScoreContext:
     sub_questions: list[str]
     retries: int
     parallelism: int
+    select_best: bool
+    fast_model: str
 
 
 class AnswerEngine:
@@ -155,6 +157,7 @@ class AnswerEngine:
             "route",
             "decompose",
             "chunk_score",
+            "chunk_select",
             "fact_select",
             "synth",
             "subanswer",
@@ -265,7 +268,7 @@ class AnswerEngine:
                 if spine_line:
                     key_facts = _merge_fact_lines([spine_line], key_facts)
                     metric_facts = _merge_fact_lines([spine_line], metric_facts)
-                if spine_answer and mode == "fast":
+                if spine_answer and mode in {"fast", "quick"}:
                     scores = _default_scores()
                     meta = _build_meta(mode, call_count, call_cap, limit_hit, classify, tool_hint, started)
                     return AnswerResult(spine_answer, scores, meta)
@@ -1343,6 +1346,8 @@ async def _score_chunks(
         sub_questions=sub_questions,
         retries=max(1, plan.score_retries),
         parallelism=plan.parallelism,
+        select_best=plan.score_retries > 1,
+        fast_model=plan.fast_model,
     )
     if ctx.parallelism <= 1 or len(groups) * ctx.retries <= 1:
         return await _score_groups_serial(call_llm, groups, ctx)
@@ -1357,7 +1362,11 @@ async def _score_groups_serial(
     scores: dict[str, float] = {}
     for grp in groups:
         runs = [await _score_chunk_group(call_llm, grp, ctx.question, ctx.sub_questions) for _ in range(ctx.retries)]
-        scores.update(_merge_score_runs(runs))
+        if ctx.select_best and len(runs) > 1:
+            best = await _select_best_score_run(call_llm, grp, runs, ctx)
+            scores.update(best)
+        else:
+            scores.update(_merge_score_runs(runs))
     return scores
 
 
@@ -1375,8 +1384,13 @@ async def _score_groups_parallel(
     for idx, result in results:
         grouped.setdefault(idx, []).append(result)
     scores: dict[str, float] = {}
-    for runs in grouped.values():
-        scores.update(_merge_score_runs(runs))
+    for idx, runs in grouped.items():
+        if ctx.select_best and len(runs) > 1:
+            group = groups[idx]
+            best = await _select_best_score_run(call_llm, group, runs, ctx)
+            scores.update(best)
+        else:
+            scores.update(_merge_score_runs(runs))
     return scores
 
 
@@ -1432,6 +1446,38 @@ def _merge_score_runs(runs: list[dict[str, float]]) -> dict[str, float]:
             totals[key] = totals.get(key, 0.0) + float(value)
             counts[key] = counts.get(key, 0) + 1
     return {key: totals[key] / counts[key] for key in totals}
+
+
+async def _select_best_score_run(
+    call_llm: Callable[..., Any],
+    group: list[dict[str, Any]],
+    runs: list[dict[str, float]],
+    ctx: ScoreContext,
+) -> dict[str, float]:
+    if not runs:
+        return {}
+    prompt = (
+        prompts.RETRIEVER_SELECT_PROMPT
+        + "\nQuestion: "
+        + ctx.question
+        + "\nSubQuestions: "
+        + json.dumps(ctx.sub_questions)
+        + "\nChunks: "
+        + json.dumps(group)
+        + "\nRuns: "
+        + json.dumps(runs)
+    )
+    raw = await call_llm(prompts.RETRIEVER_SELECT_SYSTEM, prompt, model=ctx.fast_model, tag="chunk_select")
+    data = parse_json(raw)
+    idx = 0
+    if isinstance(data, dict):
+        try:
+            idx = int(data.get("selected_index") or 0)
+        except (TypeError, ValueError):
+            idx = 0
+    if idx < 0 or idx >= len(runs):
+        idx = 0
+    return runs[idx]
 
 
 def _keyword_hits(
@@ -1574,7 +1620,16 @@ def _spine_lines(lines: list[str]) -> dict[str, str]:
     if nodes_line:
         spine["nodes_count"] = nodes_line
         spine["nodes_ready"] = nodes_line
+    else:
+        nodes_total = _line_starting_with(lines, "nodes_total:")
+        nodes_ready = _line_starting_with(lines, "nodes_ready:")
+        if nodes_total:
+            spine["nodes_count"] = nodes_total
+        if nodes_ready:
+            spine["nodes_ready"] = nodes_ready
     hardware_line = _line_starting_with(lines, "hardware_nodes:")
+    if not hardware_line:
+        hardware_line = _line_starting_with(lines, "hardware:")
     if hardware_line:
         spine["nodes_non_rpi"] = hardware_line
     hottest_line = _line_starting_with(lines, "hottest:")
@@ -1613,7 +1668,14 @@ def _parse_group_line(line: str) -> dict[str, list[str]]:
         if not part or "=" not in part:
             continue
         key, value = part.split("=", 1)
-        nodes = [item.strip() for item in value.split(",") if item.strip()]
+        value = value.strip()
+        nodes: list[str] = []
+        if "(" in value and ")" in value:
+            inner = value[value.find("(") + 1 : value.rfind(")")]
+            nodes = [item.strip() for item in inner.split(",") if item.strip()]
+        if not nodes:
+            cleaned = re.sub(r"^[0-9]+", "", value).strip()
+            nodes = [item.strip() for item in cleaned.split(",") if item.strip()]
         groups[key.strip()] = nodes
     return groups
 

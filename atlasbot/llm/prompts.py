@@ -59,6 +59,18 @@ CHUNK_SCORE_PROMPT = (
     "Return JSON list of objects with: id, score, reason (<=12 words)."
 )
 
+RETRIEVER_SELECT_SYSTEM = (
+    CLUSTER_SYSTEM
+    + " Select the best relevance scoring run for the chunk group. "
+    + "Return JSON only."
+)
+
+RETRIEVER_SELECT_PROMPT = (
+    "You are given multiple scoring runs for the same chunk group. "
+    "Choose the run that best aligns with the question and sub-questions. "
+    "Return JSON with fields: selected_index (int), rationale (<=16 words)."
+)
+
 METRIC_PREFIX_SYSTEM = (
     CLUSTER_SYSTEM
     + " Select relevant metric prefixes from the available list. "
