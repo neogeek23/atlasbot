@@ -1,4 +1,4 @@
-FROM registry.bstein.dev/bstein/python:3.12-slim-arm64
+FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
