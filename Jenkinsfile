@@ -59,7 +59,7 @@ spec:
         claimName: jenkins-dind-cache
     - name: harbor-config
       secret:
-        secretName: harbor-robot-pipeline
+        secretName: harbor-bstein-robot
         items:
           - key: .dockerconfigjson
             path: config.json
