@@ -22,6 +22,8 @@ class FakeLLM:
             return '[{"id":"q1","question":"What is Atlas?","priority":1}]'
         if "sub-question" in prompt:
             return "Atlas has 22 nodes."
+        if "Answer using only the Fact Sheet" in prompt:
+            return "Atlas has 22 nodes."
         if "final response" in prompt:
             return "Atlas has 22 nodes."
         if "Score response quality" in prompt:
