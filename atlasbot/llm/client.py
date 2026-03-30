@@ -29,15 +29,22 @@ class LLMClient:
             return base
         return base + "/api/chat"
 
-    async def chat(self, messages: list[dict[str, str]], *, model: str | None = None) -> str:
+    async def chat(
+        self,
+        messages: list[dict[str, str]],
+        *,
+        model: str | None = None,
+        timeout_sec: float | None = None,
+    ) -> str:
         payload = {
             "model": model or self._settings.ollama_model,
             "messages": messages,
             "stream": False,
         }
+        timeout = timeout_sec if timeout_sec is not None else self._timeout
         for attempt in range(max(1, self._settings.ollama_retries + 1)):
             try:
-                async with httpx.AsyncClient(timeout=self._timeout) as client:
+                async with httpx.AsyncClient(timeout=timeout) as client:
                     resp = await client.post(self._endpoint(), json=payload, headers=self._headers)
                 if resp.status_code == FALLBACK_STATUS_CODE and self._settings.ollama_fallback_model:
                     payload["model"] = self._settings.ollama_fallback_model

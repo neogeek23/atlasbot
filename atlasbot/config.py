@@ -53,6 +53,9 @@ class Settings:
 
     snapshot_ttl_sec: int
     thinking_interval_sec: int
+    quick_time_budget_sec: float
+    smart_time_budget_sec: float
+    genius_time_budget_sec: float
     conversation_ttl_sec: int
     snapshot_pin_enabled: bool
 
@@ -153,6 +156,9 @@ def load_settings() -> Settings:
         ariadne_state_token=os.getenv("ARIADNE_STATE_TOKEN", ""),
         snapshot_ttl_sec=_env_int("ATLASBOT_SNAPSHOT_TTL_SEC", "30"),
         thinking_interval_sec=_env_int("ATLASBOT_THINKING_INTERVAL_SEC", "30"),
+        quick_time_budget_sec=_env_float("ATLASBOT_QUICK_TIME_BUDGET_SEC", "15"),
+        smart_time_budget_sec=_env_float("ATLASBOT_SMART_TIME_BUDGET_SEC", "45"),
+        genius_time_budget_sec=_env_float("ATLASBOT_GENIUS_TIME_BUDGET_SEC", "180"),
         conversation_ttl_sec=_env_int("ATLASBOT_CONVERSATION_TTL_SEC", "900"),
         snapshot_pin_enabled=_env_bool("ATLASBOT_SNAPSHOT_PIN_ENABLED", "false"),
         state_db_path=os.getenv("ATLASBOT_STATE_DB", "/data/atlasbot_state.db"),

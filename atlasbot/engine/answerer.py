@@ -2,7 +2,6 @@ import asyncio
 import json
 import logging
 import math
-import asyncio
 import re
 import time
 import difflib
@@ -31,6 +30,10 @@ BYTES_MB = 1024 * 1024
 
 
 class LLMLimitReached(RuntimeError):
+    pass
+
+
+class LLMTimeBudgetExceeded(RuntimeError):
     pass
 
 
@@ -163,6 +166,7 @@ class AnswerEngine:
         call_cap = math.ceil(call_limit * self._settings.llm_limit_multiplier)
         call_count = 0
         limit_hit = False
+        time_budget_hit = False
 
         debug_tags = {
             "route",
@@ -177,6 +181,8 @@ class AnswerEngine:
             "select_claims",
             "evidence_fix",
         }
+        started = time.monotonic()
+        time_budget_sec = _mode_time_budget(self._settings, mode) if not limitless else 0.0
 
         def _debug_log(name: str, payload: Any) -> None:
             if not self._settings.debug_pipeline:
@@ -184,13 +190,20 @@ class AnswerEngine:
             log.info("atlasbot_debug", extra={"extra": {"name": name, "payload": payload}})
 
         async def call_llm(system: str, prompt: str, *, context: str | None = None, model: str | None = None, tag: str = "") -> str:
-            nonlocal call_count, limit_hit
+            nonlocal call_count, limit_hit, time_budget_hit
             if not limitless and call_count >= call_cap:
                 limit_hit = True
                 raise LLMLimitReached("llm_limit")
+            timeout_sec = None
+            if not limitless and time_budget_sec > 0:
+                time_left = time_budget_sec - (time.monotonic() - started)
+                if time_left <= 0:
+                    time_budget_hit = True
+                    raise LLMTimeBudgetExceeded("time_budget")
+                timeout_sec = min(self._settings.ollama_timeout_sec, time_left)
             call_count += 1
             messages = build_messages(system, prompt, context=context)
-            response = await self._llm.chat(messages, model=model or plan.model)
+            response = await self._llm.chat(messages, model=model or plan.model, timeout_sec=timeout_sec)
             log.info(
                 "atlasbot_llm_call",
                 extra={"extra": {"mode": mode, "tag": tag, "call": call_count, "limit": call_cap}},
@@ -221,7 +234,6 @@ class AnswerEngine:
         metric_facts: list[str] = []
         facts_used: list[str] = []
 
-        started = time.monotonic()
         reply = ""
         scores = _default_scores()
         claims: list[ClaimItem] = []
@@ -283,7 +295,17 @@ class AnswerEngine:
                     metric_facts = _merge_fact_lines([spine_line], metric_facts)
                 if spine_answer and mode in {"fast", "quick"}:
                     scores = _default_scores()
-                    meta = _build_meta(mode, call_count, call_cap, limit_hit, classify, tool_hint, started)
+                    meta = _build_meta(
+                        mode,
+                        call_count,
+                        call_cap,
+                        limit_hit,
+                        time_budget_hit,
+                        time_budget_sec,
+                        classify,
+                        tool_hint,
+                        started,
+                    )
                     return AnswerResult(spine_answer, scores, meta)
             cluster_terms = (
                 "atlas",
@@ -353,7 +375,17 @@ class AnswerEngine:
                     observer("followup", "answering follow-up")
                 reply = await self._answer_followup(question, state, summary, classify, plan, call_llm)
                 scores = await self._score_answer(question, reply, plan, call_llm)
-                meta = _build_meta(mode, call_count, call_cap, limit_hit, classify, tool_hint, started)
+                meta = _build_meta(
+                    mode,
+                    call_count,
+                    call_cap,
+                    limit_hit,
+                    time_budget_hit,
+                    time_budget_sec,
+                    classify,
+                    tool_hint,
+                    started,
+                )
                 return AnswerResult(reply, scores, meta)
 
             if observer:
@@ -879,6 +911,25 @@ class AnswerEngine:
 
             scores = await self._score_answer(normalized, reply, plan, call_llm)
             claims = await self._extract_claims(normalized, reply, summary, facts_used, call_llm)
+        except LLMTimeBudgetExceeded:
+            time_budget_hit = True
+            if not reply:
+                budget = max(1, int(round(time_budget_sec))) if time_budget_sec > 0 else 0
+                if mode in {"quick", "fast"}:
+                    budget_text = f"{budget}s" if budget else "its configured"
+                    reply = (
+                        f"Quick mode hit {budget_text} time budget before finishing. "
+                        "Try atlas-smart for a deeper answer."
+                    )
+                elif mode == "smart":
+                    budget_text = f"{budget}s" if budget else "its configured"
+                    reply = (
+                        f"Smart mode hit {budget_text} time budget before finishing. "
+                        "Try atlas-genius or ask a narrower follow-up."
+                    )
+                else:
+                    reply = "I ran out of time before I could finish this answer."
+            scores = _default_scores()
         except LLMLimitReached:
             if not reply:
                 reply = "I started working on this but hit my reasoning limit. Ask again with 'Run limitless' for a deeper pass."
@@ -887,7 +938,17 @@ class AnswerEngine:
             elapsed = round(time.monotonic() - started, 2)
             log.info(
                 "atlasbot_answer",
-                extra={"extra": {"mode": mode, "seconds": elapsed, "llm_calls": call_count, "limit": call_cap, "limit_hit": limit_hit}},
+                extra={
+                    "extra": {
+                        "mode": mode,
+                        "seconds": elapsed,
+                        "llm_calls": call_count,
+                        "limit": call_cap,
+                        "limit_hit": limit_hit,
+                        "time_budget_sec": time_budget_sec,
+                        "time_budget_hit": time_budget_hit,
+                    }
+                },
             )
 
         if limit_hit and "run limitless" not in reply.lower():
@@ -896,7 +957,17 @@ class AnswerEngine:
         if conversation_id and claims:
             self._store_state(conversation_id, claims, summary, snapshot_used, pin_snapshot)
 
-        meta = _build_meta(mode, call_count, call_cap, limit_hit, classify, tool_hint, started)
+        meta = _build_meta(
+            mode,
+            call_count,
+            call_cap,
+            limit_hit,
+            time_budget_hit,
+            time_budget_sec,
+            classify,
+            tool_hint,
+            started,
+        )
         return AnswerResult(reply, scores, meta)
 
     async def _answer_stock(self, question: str) -> AnswerResult:
@@ -1188,6 +1259,8 @@ def _build_meta(  # noqa: PLR0913
     call_count: int,
     call_cap: int,
     limit_hit: bool,
+    time_budget_hit: bool,
+    time_budget_sec: float,
     classify: dict[str, Any],
     tool_hint: dict[str, Any] | None,
     started: float,
@@ -1197,6 +1270,8 @@ def _build_meta(  # noqa: PLR0913
         "llm_calls": call_count,
         "llm_limit": call_cap,
         "llm_limit_hit": limit_hit,
+        "time_budget_sec": time_budget_sec,
+        "time_budget_hit": time_budget_hit,
         "classify": classify,
         "tool_hint": tool_hint,
         "elapsed_sec": round(time.monotonic() - started, 2),
@@ -1251,12 +1326,12 @@ def _mode_plan(settings: Settings, mode: str) -> ModePlan:
     return ModePlan(
         model=settings.ollama_model_fast,
         fast_model=settings.ollama_model_fast,
-        max_subquestions=2,
-        chunk_lines=12,
-        chunk_top=5,
+        max_subquestions=1,
+        chunk_lines=16,
+        chunk_top=3,
         chunk_group=5,
-        kb_max_chars=1200,
-        kb_max_files=6,
+        kb_max_chars=800,
+        kb_max_files=4,
         use_raw_snapshot=False,
         parallelism=1,
         score_retries=1,
@@ -1277,6 +1352,14 @@ def _llm_call_limit(settings: Settings, mode: str) -> int:
     if mode == "smart":
         return settings.smart_llm_calls_max
     return settings.fast_llm_calls_max
+
+
+def _mode_time_budget(settings: Settings, mode: str) -> float:
+    if mode == "genius":
+        return max(0.0, settings.genius_time_budget_sec)
+    if mode == "smart":
+        return max(0.0, settings.smart_time_budget_sec)
+    return max(0.0, settings.quick_time_budget_sec)
 
 
 def _select_subquestions(parts: list[dict[str, Any]], fallback: str, limit: int) -> list[str]:
