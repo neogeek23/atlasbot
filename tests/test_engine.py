@@ -101,6 +101,41 @@ def test_engine_answer_basic():
     assert "Atlas has 22 nodes" in result.reply
 
 
+def test_smart_mode_uses_factsheet_path():
+    llm = FakeLLM()
+    settings = _settings()
+    kb = KnowledgeBase("")
+    snapshot = SnapshotProvider(settings)
+    engine = AnswerEngine(settings, llm, kb, snapshot)
+
+    result = asyncio.run(engine.answer("What is the most demanding system in titan lab currently?", mode="smart"))
+    assert "Atlas has 22 nodes" in result.reply
+    assert "time budget" not in result.reply.lower()
+
+
+def test_genius_mode_uses_factsheet_path():
+    llm = FakeLLM()
+    settings = _settings()
+    kb = KnowledgeBase("")
+    snapshot = SnapshotProvider(settings)
+    engine = AnswerEngine(settings, llm, kb, snapshot)
+
+    result = asyncio.run(engine.answer("What is the most demanding system in titan lab currently?", mode="genius"))
+    assert "Atlas has 22 nodes" in result.reply
+    assert "time budget" not in result.reply.lower()
+
+
+def test_plain_math_question_is_rejected_for_cluster_modes():
+    llm = FakeLLM()
+    settings = _settings()
+    kb = KnowledgeBase("")
+    snapshot = SnapshotProvider(settings)
+    engine = AnswerEngine(settings, llm, kb, snapshot)
+
+    result = asyncio.run(engine.answer("what is 2+2?", mode="quick"))
+    assert "focus on Titan cluster operations" in result.reply
+
+
 def test_quick_mode_time_budget_guard():
     llm = SlowFakeLLM()
     settings = replace(_settings(), quick_time_budget_sec=0.01)
