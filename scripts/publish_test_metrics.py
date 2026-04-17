@@ -8,6 +8,8 @@ Outputs:
 - platform_quality_gate_runs_total{suite="atlasbot",status="ok|failed"}
 - atlasbot_quality_gate_tests_total{suite="atlasbot",result=*}
 - atlasbot_quality_gate_coverage_percent{suite="atlasbot"}
+- platform_quality_gate_workspace_line_coverage_percent{suite="atlasbot"}
+- platform_quality_gate_source_lines_over_500_total{suite="atlasbot"}
 """
 
 from __future__ import annotations
@@ -61,6 +63,19 @@ def _load_coverage_percent(path: Path) -> float:
     return 0.0
 
 
+def _count_source_lines_over_500(root: Path) -> int:
+    if not root.exists():
+        return 0
+    over = 0
+    for path in root.rglob("*.py"):
+        if not path.is_file():
+            continue
+        line_count = sum(1 for _ in path.open("r", encoding="utf-8"))
+        if line_count > 500:
+            over += 1
+    return over
+
+
 def _read_text(url: str) -> str:
     try:
         with urllib.request.urlopen(url, timeout=10) as resp:
@@ -109,9 +124,11 @@ def main() -> int:
 
     junit_path = Path(os.getenv("JUNIT_PATH", "build/junit.xml"))
     coverage_path = Path(os.getenv("COVERAGE_PATH", "build/coverage.json"))
+    source_root = Path(os.getenv("SOURCE_ROOT", "atlasbot"))
 
     totals = _load_junit(junit_path)
     coverage_pct = _load_coverage_percent(coverage_path)
+    source_lines_over_500 = _count_source_lines_over_500(source_root)
     passed = max(totals["tests"] - totals["failures"] - totals["errors"] - totals["skipped"], 0)
     outcome = "ok" if totals["tests"] > 0 and totals["failures"] == 0 and totals["errors"] == 0 else "failed"
 
@@ -135,6 +152,10 @@ def main() -> int:
             f'atlasbot_quality_gate_tests_total{{suite="{suite}",result="skipped"}} {totals["skipped"]}',
             "# TYPE atlasbot_quality_gate_coverage_percent gauge",
             f'atlasbot_quality_gate_coverage_percent{{suite="{suite}"}} {coverage_pct:.3f}',
+            "# TYPE platform_quality_gate_workspace_line_coverage_percent gauge",
+            f'platform_quality_gate_workspace_line_coverage_percent{{suite="{suite}"}} {coverage_pct:.3f}',
+            "# TYPE platform_quality_gate_source_lines_over_500_total gauge",
+            f'platform_quality_gate_source_lines_over_500_total{{suite="{suite}"}} {source_lines_over_500}',
         ]
     ) + "\n"
 
