@@ -142,7 +142,7 @@ class AnswerEngine:
         self._snapshot = snapshot
         self._store = ClaimStore(settings.state_db_path, settings.conversation_ttl_sec)
 
-    async def answer(  # noqa: C901, PLR0912, PLR0913, PLR0915
+    async def answer(  # noqa: C901
         self,
         question: str,
         *,
