@@ -72,11 +72,78 @@ spec:
     PYTHONUNBUFFERED = '1'
     SUITE_NAME = 'atlasbot'
     PUSHGATEWAY_URL = 'http://platform-quality-gateway.monitoring.svc.cluster.local:9091'
+    QUALITY_GATE_SONARQUBE_REPORT = 'build/sonarqube-quality-gate.json'
+    QUALITY_GATE_IRONBANK_REPORT = 'build/ironbank-compliance.json'
   }
   stages {
     stage('Checkout') {
       steps {
         checkout scm
+      }
+    }
+    stage('Collect SonarQube evidence') {
+      steps {
+        container('tester') {
+          sh '''
+            set -euo pipefail
+            mkdir -p build
+            python3 - <<'PY'
+import base64
+import json
+import os
+import urllib.parse
+import urllib.request
+
+host = os.getenv('SONARQUBE_HOST_URL', '').strip().rstrip('/')
+project_key = os.getenv('SONARQUBE_PROJECT_KEY', '').strip()
+token = os.getenv('SONARQUBE_TOKEN', '').strip()
+report_path = os.getenv('QUALITY_GATE_SONARQUBE_REPORT', 'build/sonarqube-quality-gate.json')
+payload = {"status": "ERROR", "note": "missing SONARQUBE_HOST_URL and/or SONARQUBE_PROJECT_KEY"}
+if host and project_key:
+    query = urllib.parse.urlencode({"projectKey": project_key})
+    request = urllib.request.Request(f"{host}/api/qualitygates/project_status?{query}", method="GET")
+    if token:
+        encoded = base64.b64encode(f"{token}:".encode("utf-8")).decode("utf-8")
+        request.add_header("Authorization", f"Basic {encoded}")
+    try:
+        with urllib.request.urlopen(request, timeout=12) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        payload = {"status": "ERROR", "error": str(exc)}
+with open(report_path, "w", encoding="utf-8") as handle:
+    json.dump(payload, handle, indent=2, sort_keys=True)
+    handle.write("\\n")
+PY
+          '''
+        }
+      }
+    }
+    stage('Collect Supply Chain evidence') {
+      steps {
+        container('tester') {
+          sh '''
+            set -euo pipefail
+            mkdir -p build
+            python3 - <<'PY'
+import json
+import os
+from pathlib import Path
+
+report_path = Path(os.getenv('QUALITY_GATE_IRONBANK_REPORT', 'build/ironbank-compliance.json'))
+if report_path.exists():
+    raise SystemExit(0)
+status = os.getenv('IRONBANK_COMPLIANCE_STATUS', '').strip()
+compliant = os.getenv('IRONBANK_COMPLIANT', '').strip().lower()
+payload = {"status": status or "unknown", "compliant": compliant in {"1", "true", "yes", "on"} if compliant else None}
+payload = {k: v for k, v in payload.items() if v is not None}
+if "status" not in payload:
+    payload["status"] = "unknown"
+payload["note"] = "Set IRONBANK_COMPLIANCE_STATUS/IRONBANK_COMPLIANT or write build/ironbank-compliance.json in image-building repos."
+report_path.parent.mkdir(parents=True, exist_ok=True)
+report_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+PY
+          '''
+        }
       }
     }
     stage('Prep toolchain') {
@@ -133,31 +200,65 @@ spec:
         }
       }
     }
-    stage('Unit tests') {
+    stage('Run quality gate') {
       steps {
         container('builder') {
           sh '''
             set -euo pipefail
             mkdir -p build
-            docker buildx build --platform linux/arm64 --target test --load -t atlasbot-test .
-            docker run --rm -v "$PWD/build:/out" atlasbot-test \
-              python -m ruff check atlasbot --select E9,F63,F7,F82
-            docker run --rm -v "$PWD/build:/out" atlasbot-test \
-              python -m slipcover --json --out /out/coverage.json --source atlasbot --fail-under 90 \
-              -m pytest -q --junitxml /out/junit.xml
+            case "${TEST_PLATFORM:-$(uname -m)}" in
+              x86_64|amd64|linux/amd64)
+                TEST_PLATFORM_RESOLVED=linux/amd64
+                ;;
+              aarch64|arm64|linux/arm64)
+                TEST_PLATFORM_RESOLVED=linux/arm64
+                ;;
+              *)
+                TEST_PLATFORM_RESOLVED=linux/amd64
+                ;;
+            esac
+            set +e
+            docker buildx build --platform "${TEST_PLATFORM_RESOLVED}" --target test --load -t atlasbot-test . \
+              && docker run --rm -v "$PWD/build:/out" atlasbot-test \
+                python -m ruff check atlasbot testing scripts --select E,F,W,B,C90,I,PLR,RUF,SIM,UP,ARG --ignore E501 \
+              && docker run --rm -v "$PWD/build:/out" atlasbot-test \
+                python scripts/check_file_sizes.py --root atlasbot --max-lines 500 \
+              && docker run --rm -v "$PWD/build:/out" atlasbot-test \
+                python scripts/check_docstrings.py --root atlasbot \
+              && docker run --rm -v "$PWD/build:/out" atlasbot-test \
+                python -m slipcover --json --out /out/coverage.json --source atlasbot --fail-under 95 \
+                -m pytest -q --junitxml /out/junit.xml \
+              && docker run --rm -v "$PWD/build:/out" atlasbot-test \
+                python scripts/check_coverage.py /out/coverage.json --root atlasbot --threshold 95
+            gate_rc=$?
+            set -e
+            printf '%s\n' "${gate_rc}" > build/quality-gate.rc
           '''
         }
       }
     }
+
     stage('Publish test metrics') {
       steps {
-        container('builder') {
+        container('tester') {
           sh '''
             set -euo pipefail
-            docker run --rm -v "$PWD/build:/out" \
-              -e JUNIT_PATH=/out/junit.xml \
-              -e COVERAGE_PATH=/out/coverage.json \
-              atlasbot-test python scripts/publish_test_metrics.py
+            export JUNIT_PATH='build/junit.xml'
+            export COVERAGE_PATH='build/coverage.json'
+            export SOURCE_ROOT='atlasbot'
+            export QUALITY_GATE_RC_PATH='build/quality-gate.rc'
+            python scripts/publish_test_metrics.py || true
+          '''
+        }
+      }
+    }
+
+    stage('Enforce quality gate') {
+      steps {
+        container('tester') {
+          sh '''
+            set -euo pipefail
+            test "$(cat build/quality-gate.rc 2>/dev/null || echo 1)" -eq 0
           '''
         }
       }
@@ -182,8 +283,8 @@ spec:
     always {
       script {
         if (fileExists('build.env')) {
-          def env = readProperties file: 'build.env'
-          echo "Build complete for ${env.SEMVER}"
+          def envFile = readProperties file: 'build.env'
+          echo "Build complete for ${envFile.SEMVER}"
         }
       }
       archiveArtifacts artifacts: 'build/*', allowEmptyArchive: true

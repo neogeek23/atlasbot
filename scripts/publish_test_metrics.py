@@ -8,6 +8,8 @@ Outputs:
 - platform_quality_gate_runs_total{suite="atlasbot",status="ok|failed"}
 - atlasbot_quality_gate_tests_total{suite="atlasbot",result=*}
 - atlasbot_quality_gate_coverage_percent{suite="atlasbot"}
+- platform_quality_gate_workspace_line_coverage_percent{suite="atlasbot"}
+- platform_quality_gate_source_lines_over_500_total{suite="atlasbot"}
 """
 
 from __future__ import annotations
@@ -18,9 +20,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-
-SOURCE_SUFFIXES = {".py", ".js", ".mjs", ".ts", ".tsx", ".json", ".yaml", ".yml", ".sh"}
-SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "build", "dist", "__pycache__", ".pytest_cache"}
+QUALITY_SUCCESS_STATES = {"ok", "pass", "passed", "success", "compliant"}
 
 
 def _as_int(node: ET.Element, name: str) -> int:
@@ -65,23 +65,68 @@ def _load_coverage_percent(path: Path) -> float:
     return 0.0
 
 
-def _count_lines_over_limit(root: Path, *, max_lines: int = 500) -> int:
-    count = 0
-    for path in root.rglob("*"):
+def _load_gate_rc(path: Path) -> int | None:
+    if not path.exists():
+        return None
+    raw = path.read_text(encoding="utf-8").strip()
+    if not raw:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+def _count_source_lines_over_500(root: Path) -> int:
+    if not root.exists():
+        return 0
+    over = 0
+    for path in root.rglob("*.py"):
         if not path.is_file():
             continue
-        if any(part in SKIP_DIRS for part in path.parts):
-            continue
-        if path.name != "Jenkinsfile" and path.suffix.lower() not in SOURCE_SUFFIXES:
-            continue
-        try:
-            with path.open("r", encoding="utf-8", errors="ignore") as handle:
-                lines = sum(1 for _ in handle)
-        except OSError:
-            continue
-        if lines > max_lines:
-            count += 1
-    return count
+        line_count = sum(1 for _ in path.open("r", encoding="utf-8"))
+        if line_count > 500:
+            over += 1
+    return over
+
+
+def _load_json(path: Path) -> dict | None:
+    if not path.exists():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    return payload if isinstance(payload, dict) else None
+
+
+def _sonarqube_check_status(build_dir: Path) -> str:
+    report = _load_json(Path(os.getenv("QUALITY_GATE_SONARQUBE_REPORT", str(build_dir / "sonarqube-quality-gate.json"))))
+    if not report:
+        return "not_applicable"
+    status_candidates = [
+        report.get("status"),
+        ((report.get("projectStatus") or {}).get("status") if isinstance(report.get("projectStatus"), dict) else None),
+        ((report.get("qualityGate") or {}).get("status") if isinstance(report.get("qualityGate"), dict) else None),
+    ]
+    for value in status_candidates:
+        if isinstance(value, str):
+            return "ok" if value.strip().lower() in QUALITY_SUCCESS_STATES else "failed"
+    return "failed"
+
+
+def _supply_chain_check_status(build_dir: Path) -> str:
+    report = _load_json(Path(os.getenv("QUALITY_GATE_IRONBANK_REPORT", str(build_dir / "ironbank-compliance.json"))))
+    if not report:
+        return "not_applicable"
+    compliant = report.get("compliant")
+    if isinstance(compliant, bool):
+        return "ok" if compliant else "failed"
+    status_candidates = [report.get("status"), report.get("result"), report.get("compliance")]
+    for value in status_candidates:
+        if isinstance(value, str):
+            return "ok" if value.strip().lower() in QUALITY_SUCCESS_STATES else "failed"
+    return "failed"
 
 
 def _read_text(url: str) -> str:
@@ -96,7 +141,7 @@ def _counter(metrics: str, suite: str, status: str) -> float:
     for line in metrics.splitlines():
         if not line.startswith("platform_quality_gate_runs_total{"):
             continue
-        if f'job="platform-quality-ci"' not in line:
+        if 'job="platform-quality-ci"' not in line:
             continue
         if f'suite="{suite}"' not in line:
             continue
@@ -132,16 +177,27 @@ def main() -> int:
 
     junit_path = Path(os.getenv("JUNIT_PATH", "build/junit.xml"))
     coverage_path = Path(os.getenv("COVERAGE_PATH", "build/coverage.json"))
+    gate_rc_path = Path(os.getenv("QUALITY_GATE_RC_PATH", "build/quality-gate.rc"))
+    source_root = Path(os.getenv("SOURCE_ROOT", "atlasbot"))
+    build_dir = Path(os.getenv("BUILD_DIR", "build"))
 
-    repo_root = Path(__file__).resolve().parents[1]
     totals = _load_junit(junit_path)
     coverage_pct = _load_coverage_percent(coverage_path)
-    over_500 = _count_lines_over_limit(repo_root)
+    gate_rc = _load_gate_rc(gate_rc_path)
+    source_lines_over_500 = _count_source_lines_over_500(source_root)
     passed = max(totals["tests"] - totals["failures"] - totals["errors"] - totals["skipped"], 0)
     outcome = "ok" if totals["tests"] > 0 and totals["failures"] == 0 and totals["errors"] == 0 else "failed"
-    tests_check = "ok" if outcome == "ok" else "failed"
-    coverage_check = "ok" if coverage_pct >= 95.0 else "failed"
-    loc_check = "ok" if over_500 == 0 else "failed"
+    if gate_rc is not None and gate_rc != 0:
+        outcome = "failed"
+    checks = {
+        "tests": "ok" if outcome == "ok" else "failed",
+        "coverage": "ok" if coverage_pct >= 95.0 else "failed",
+        "loc": "ok" if source_lines_over_500 == 0 else "failed",
+        "docs_naming": "not_applicable",
+        "gate_glue": "ok",
+        "sonarqube": _sonarqube_check_status(build_dir),
+        "supply_chain": _supply_chain_check_status(build_dir),
+    }
 
     metrics = _read_text(f"{pushgateway_url}/metrics")
     ok_count = _counter(metrics, suite, "ok")
@@ -166,12 +222,13 @@ def main() -> int:
             "# TYPE platform_quality_gate_workspace_line_coverage_percent gauge",
             f'platform_quality_gate_workspace_line_coverage_percent{{suite="{suite}"}} {coverage_pct:.3f}',
             "# TYPE platform_quality_gate_source_lines_over_500_total gauge",
-            f'platform_quality_gate_source_lines_over_500_total{{suite="{suite}"}} {over_500}',
+            f'platform_quality_gate_source_lines_over_500_total{{suite="{suite}"}} {source_lines_over_500}',
             "# TYPE atlasbot_quality_gate_checks_total gauge",
-            f'atlasbot_quality_gate_checks_total{{suite="{suite}",check="tests",result="{tests_check}"}} 1',
-            f'atlasbot_quality_gate_checks_total{{suite="{suite}",check="coverage",result="{coverage_check}"}} 1',
-            f'atlasbot_quality_gate_checks_total{{suite="{suite}",check="loc",result="{loc_check}"}} 1',
         ]
+    ) + "\n"
+    payload += "\n".join(
+        f'atlasbot_quality_gate_checks_total{{suite="{suite}",check="{check_name}",result="{check_status}"}} 1'
+        for check_name, check_status in checks.items()
     ) + "\n"
 
     _post_text(f"{pushgateway_url}/metrics/job/platform-quality-ci/suite/{suite}", payload)
