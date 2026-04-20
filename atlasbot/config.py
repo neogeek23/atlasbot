@@ -1,6 +1,7 @@
 import os
 from dataclasses import dataclass
 
+
 def _env_bool(name: str, default: str = "false") -> bool:
     value = os.getenv(name, default).strip().lower()
     return value in {"1", "true", "yes", "y", "on"}
@@ -121,6 +122,12 @@ def _load_matrix_bots(bot_mentions: tuple[str, ...]) -> tuple[MatrixBotConfig, .
 
 
 def load_settings() -> Settings:
+    """Load process settings from environment variables.
+
+    Output:
+    - a fully populated `Settings` instance with defaults for missing values.
+    """
+
     bot_mentions = tuple(
         [
             item.strip()

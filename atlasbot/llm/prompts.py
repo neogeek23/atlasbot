@@ -253,7 +253,7 @@ CONTRADICTION_PROMPT = (
     "Question: {question}\n"
     "Draft: {draft}\n"
     "FactsUsed:\n{facts}\n\n"
-    "Return JSON: {\"use_facts\": true|false, \"confidence\": 0-100, \"reason\": \"...\"}"
+    "Return JSON: {{\"use_facts\": true|false, \"confidence\": 0-100, \"reason\": \"...\"}}"
 )
 
 CANDIDATE_SELECT_SYSTEM = (

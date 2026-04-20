@@ -1,0 +1,24 @@
+{
+  "ticket": "atlasbot-coverage-debt",
+  "expires_on": "2026-06-30",
+  "per_file_thresholds": {
+    "atlasbot/engine/answerer/workflow_post.py": 61.0,
+    "atlasbot/engine/answerer/common.py": 75.0,
+    "atlasbot/engine/answerer/post.py": 79.0,
+    "atlasbot/engine/answerer/retrieval_ext.py": 80.5,
+    "atlasbot/engine/answerer/engine.py": 81.0,
+    "atlasbot/knowledge/loader.py": 81.5,
+    "atlasbot/engine/answerer/spine.py": 83.5,
+    "atlasbot/engine/answerer/retrieval.py": 83.5,
+    "atlasbot/engine/answerer/workflow.py": 84.0,
+    "atlasbot/snapshot/builder/format_a.py": 84.5,
+    "atlasbot/engine/answerer/post_ext.py": 86.5,
+    "atlasbot/snapshot/builder/format_b.py": 87.5,
+    "atlasbot/engine/answerer/factsheet.py": 88.0,
+    "atlasbot/matrix/bot.py": 88.0,
+    "atlasbot/snapshot/builder/format_c.py": 90.0,
+    "atlasbot/snapshot/builder/core_a.py": 91.0,
+    "atlasbot/llm/client.py": 93.0,
+    "atlasbot/main.py": 93.0
+  }
+}

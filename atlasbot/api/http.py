@@ -1,7 +1,6 @@
 import logging
-from typing import Any
-
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
@@ -29,6 +28,16 @@ class AnswerResponse(BaseModel):
 
 
 class Api:
+    """Expose the answer API and enforce the shared internal token.
+
+    Input:
+    - `settings`: runtime configuration, including the optional internal token;
+    - `answer_handler`: async adapter that answers a normalized question.
+
+    Output:
+    - registers the HTTP routes on `self.app`.
+    """
+
     def __init__(
         self,
         settings: Settings,

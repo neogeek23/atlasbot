@@ -15,11 +15,15 @@ log = logging.getLogger(__name__)
 
 
 class MatrixClient:
+    """Wrap the Matrix client endpoints used by the bot runtime."""
+
     def __init__(self, settings: Settings, bot: MatrixBotConfig) -> None:
         self._settings = settings
         self._bot = bot
 
     async def login(self) -> str:
+        """Exchange bot credentials for a Matrix access token."""
+
         payload = {
             "type": "m.login.password",
             "identifier": {"type": "m.id.user", "user": self._bot.username},
@@ -33,6 +37,8 @@ class MatrixClient:
         return data.get("access_token", "")
 
     async def resolve_room(self, token: str) -> str:
+        """Resolve the configured room alias into a room id."""
+
         alias = quote(self._settings.room_alias, safe="")
         url = f"{self._settings.matrix_base}/_matrix/client/v3/directory/room/{alias}"
         headers = {"Authorization": f"Bearer {token}"}
@@ -50,12 +56,16 @@ class MatrixClient:
         return data.get("room_id", "")
 
     async def join_room(self, token: str, room_id: str) -> None:
+        """Join the target room if the bot is not already present."""
+
         url = f"{self._settings.matrix_base}/_matrix/client/v3/rooms/{room_id}/join"
         headers = {"Authorization": f"Bearer {token}"}
         async with httpx.AsyncClient(timeout=15.0) as client:
             await client.post(url, headers=headers)
 
     async def send_message(self, token: str, room_id: str, text: str) -> None:
+        """Send a plain text message to the Matrix room."""
+
         url = f"{self._settings.matrix_base}/_matrix/client/v3/rooms/{room_id}/send/m.room.message"
         headers = {"Authorization": f"Bearer {token}"}
         payload = {"msgtype": "m.text", "body": text}
@@ -63,6 +73,8 @@ class MatrixClient:
             await client.post(url, json=payload, headers=headers)
 
     async def sync(self, token: str, since: str | None) -> dict[str, Any]:
+        """Fetch the incremental Matrix sync payload."""
+
         base = f"{self._settings.matrix_base}/_matrix/client/v3/sync"
         params = {"timeout": 30000}
         if since:
@@ -75,6 +87,8 @@ class MatrixClient:
 
 
 class MatrixBot:
+    """Drive Matrix conversation handling and heartbeat replies."""
+
     def __init__(
         self,
         settings: Settings,
@@ -94,6 +108,8 @@ class MatrixBot:
         self._history: dict[str, list[dict[str, str]]] = {}
 
     async def run(self) -> None:
+        """Continuously bootstrap, sync, and answer Matrix events."""
+
         while True:
             try:
                 token = await self._client.login()

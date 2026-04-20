@@ -1,7 +1,8 @@
 import asyncio
 import json
 import logging
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from nats.aio.client import Client as NATS
 from nats.js.errors import NotFoundError
@@ -12,6 +13,8 @@ log = logging.getLogger(__name__)
 
 
 class QueueManager:
+    """Manage optional NATS-backed work queue processing."""
+
     def __init__(self, settings: Settings, handler: Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]) -> None:
         self._settings = settings
         self._handler = handler
@@ -20,6 +23,8 @@ class QueueManager:
         self._worker_task: asyncio.Task | None = None
 
     async def start(self) -> None:
+        """Connect to NATS and start the worker loop when queueing is enabled."""
+
         if not self._settings.queue_enabled:
             return
         self._nc = NATS()
@@ -29,12 +34,16 @@ class QueueManager:
         self._worker_task = asyncio.create_task(self._worker_loop())
 
     async def stop(self) -> None:
+        """Drain the NATS connection and cancel background work."""
+
         if self._worker_task:
             self._worker_task.cancel()
         if self._nc:
             await self._nc.drain()
 
     async def submit(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Submit work to NATS or fall back to direct handling."""
+
         if not self._settings.queue_enabled:
             return await self._handler(payload)
         if not self._nc or not self._js:
