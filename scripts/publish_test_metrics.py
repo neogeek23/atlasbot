@@ -178,12 +178,14 @@ def main() -> int:
     junit_path = Path(os.getenv("JUNIT_PATH", "build/junit.xml"))
     coverage_path = Path(os.getenv("COVERAGE_PATH", "build/coverage.json"))
     gate_rc_path = Path(os.getenv("QUALITY_GATE_RC_PATH", "build/quality-gate.rc"))
+    docs_rc_path = Path(os.getenv("QUALITY_GATE_DOCS_RC_PATH", "build/docs-naming.rc"))
     source_root = Path(os.getenv("SOURCE_ROOT", "atlasbot"))
     build_dir = Path(os.getenv("BUILD_DIR", "build"))
 
     totals = _load_junit(junit_path)
     coverage_pct = _load_coverage_percent(coverage_path)
     gate_rc = _load_gate_rc(gate_rc_path)
+    docs_rc = _load_gate_rc(docs_rc_path)
     source_lines_over_500 = _count_source_lines_over_500(source_root)
     passed = max(totals["tests"] - totals["failures"] - totals["errors"] - totals["skipped"], 0)
     outcome = "ok" if totals["tests"] > 0 and totals["failures"] == 0 and totals["errors"] == 0 else "failed"
@@ -193,7 +195,7 @@ def main() -> int:
         "tests": "ok" if outcome == "ok" else "failed",
         "coverage": "ok" if coverage_pct >= 95.0 else "failed",
         "loc": "ok" if source_lines_over_500 == 0 else "failed",
-        "docs_naming": "not_applicable",
+        "docs_naming": "ok" if docs_rc == 0 else "failed",
         "gate_glue": "ok",
         "sonarqube": _sonarqube_check_status(build_dir),
         "supply_chain": _supply_chain_check_status(build_dir),
