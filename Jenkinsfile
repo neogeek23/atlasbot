@@ -202,7 +202,7 @@ PY
             fi
             BUILDER_NAME="atlasbot-${BUILD_NUMBER}"
             docker buildx rm "${BUILDER_NAME}" >/dev/null 2>&1 || true
-            if docker buildx create --name "${BUILDER_NAME}" --driver docker-container --bootstrap --use; then
+            if docker buildx create --name "${BUILDER_NAME}" --driver docker-container --driver-opt image=registry.bstein.dev/bstein/buildkit:buildx-stable-1 --bootstrap --use; then
               printf '%s\n' 0 > build/buildx.rc
             else
               printf '%s\n' 1 > build/buildx.rc
