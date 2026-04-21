@@ -44,7 +44,7 @@ spec:
         - name: harbor-config
           mountPath: /docker-config
     - name: tester
-      image: python:3.12-slim
+      image: registry.bstein.dev/bstein/python:3.12-slim
       command:
         - cat
       tty: true
