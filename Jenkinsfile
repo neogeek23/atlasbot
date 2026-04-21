@@ -11,7 +11,7 @@ spec:
     node-role.kubernetes.io/worker: "true"
   containers:
     - name: dind
-      image: docker:27-dind
+      image: registry.bstein.dev/bstein/docker:27-dind
       securityContext:
         privileged: true
       env:
@@ -27,7 +27,7 @@ spec:
         - name: workspace-volume
           mountPath: /home/jenkins/agent
     - name: builder
-      image: docker:27
+      image: registry.bstein.dev/bstein/docker:27
       command:
         - cat
       tty: true
