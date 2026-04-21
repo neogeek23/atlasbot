@@ -17,6 +17,8 @@ class LLMError(RuntimeError):
 
 
 class LLMClient:
+    """Wrap the Ollama chat endpoint with retries and fallback-model support."""
+
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._timeout = settings.ollama_timeout_sec
@@ -37,6 +39,8 @@ class LLMClient:
         model: str | None = None,
         timeout_sec: float | None = None,
     ) -> str:
+        """Send a chat request and return the model content text."""
+
         payload = {
             "model": model or self._settings.ollama_model,
             "messages": messages,
@@ -77,6 +81,8 @@ class LLMClient:
 
 
 def build_messages(system: str, prompt: str, *, context: str | None = None) -> list[dict[str, str]]:
+    """Assemble the minimal chat message list used by the answer pipeline."""
+
     messages: list[dict[str, str]] = [{"role": "system", "content": system}]
     if context:
         messages.append({"role": "user", "content": "Context (grounded facts):\n" + context})
@@ -85,6 +91,8 @@ def build_messages(system: str, prompt: str, *, context: str | None = None) -> l
 
 
 def parse_json(text: str, *, fallback: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Parse a JSON blob from model output and fall back to a safe default."""
+
     try:
         raw = text.strip()
         if raw.startswith("`"):

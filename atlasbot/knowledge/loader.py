@@ -7,6 +7,8 @@ log = logging.getLogger(__name__)
 
 
 class KnowledgeBase:
+    """Load Atlas knowledge-base files and expose summary snippets."""
+
     def __init__(self, base_dir: str) -> None:
         self._base = Path(base_dir) if base_dir else None
         self._atlas: dict[str, Any] = {}
@@ -14,6 +16,8 @@ class KnowledgeBase:
         self._loaded = False
 
     def load(self) -> None:
+        """Load catalog files once so subsequent reads stay cheap."""
+
         if self._loaded or not self._base:
             return
         self._atlas = self._read_json(self._base / "catalog" / "atlas.json")
@@ -30,6 +34,8 @@ class KnowledgeBase:
             return {}
 
     def summary(self) -> str:
+        """Return a short human-readable KB summary for prompt context."""
+
         self.load()
         if not self._atlas:
             return ""
@@ -42,12 +48,14 @@ class KnowledgeBase:
         if services:
             parts.append(f"Services indexed: {len(services)}.")
         if isinstance(self._atlas, dict):
-            keys = [key for key in self._atlas.keys() if key not in {"sources"}]
+            keys = [key for key in self._atlas if key not in {"sources"}]
             if keys:
                 parts.append(f"Atlas keys: {', '.join(sorted(keys)[:8])}.")
         return " ".join(parts)
 
     def runbook_titles(self, *, limit: int = 5) -> str:
+        """Render the top runbook titles for prompt context."""
+
         self.load()
         if not self._runbooks:
             return ""
@@ -64,6 +72,8 @@ class KnowledgeBase:
         return "Relevant runbooks:\n" + "\n".join(titles[:limit])
 
     def runbook_paths(self, *, limit: int = 10) -> list[str]:
+        """Return the runbook paths used for exact-path enforcement."""
+
         self.load()
         if not self._runbooks:
             return []
@@ -77,6 +87,8 @@ class KnowledgeBase:
         return paths[:limit]
 
     def chunk_lines(self, *, max_files: int = 20, max_chars: int = 6000) -> list[str]:
+        """Collect KB excerpts into prompt-sized chunks."""
+
         self.load()
         if not self._base:
             return []

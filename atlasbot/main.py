@@ -17,6 +17,8 @@ log = logging.getLogger(__name__)
 
 
 def _build_engine(settings) -> AnswerEngine:
+    """Construct the answer engine from the configured backends."""
+
     kb = KnowledgeBase(settings.kb_dir)
     snapshot = SnapshotProvider(settings)
     llm = LLMClient(settings)
@@ -24,6 +26,8 @@ def _build_engine(settings) -> AnswerEngine:
 
 
 async def main() -> None:
+    """Start the HTTP API, Matrix bots, and queue worker."""
+
     settings = load_settings()
     configure_logging("INFO")
 
@@ -45,14 +49,7 @@ async def main() -> None:
     queue = QueueManager(settings, handler)
     await queue.start()
 
-    async def answer_handler(  # noqa: PLR0913
-        question: str,
-        mode: str,
-        history=None,
-        conversation_id=None,
-        snapshot_pin: bool | None = None,
-        observer=None,
-    ) -> AnswerResult:
+    async def answer_handler(question: str, mode: str, history=None, conversation_id=None, snapshot_pin: bool | None = None, observer=None) -> AnswerResult:
         if settings.queue_enabled:
             payload = await queue.submit(
                 {
@@ -86,6 +83,8 @@ async def main() -> None:
 
 
 def result_scores(payload: dict[str, object]) -> AnswerScores:
+    """Coerce a queue payload into the public `AnswerScores` shape."""
+
     scores = payload.get("scores") if isinstance(payload, dict) else None
     if isinstance(scores, dict):
         try:

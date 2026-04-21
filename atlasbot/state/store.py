@@ -6,6 +6,17 @@ from typing import Any
 
 
 class ClaimStore:
+    """Persist conversation claims for follow-up answers.
+
+    Why:
+    - keep short-lived conversation state durable across turns without
+      forcing the answer engine to own storage mechanics.
+
+    Input/Output:
+    - accepts a SQLite path and TTL, stores claim payloads, and returns
+      normalized payload dictionaries when queried.
+    """
+
     def __init__(self, path: str, ttl_sec: int) -> None:
         self._path = path or ":memory:"
         self._ttl = max(60, ttl_sec)
