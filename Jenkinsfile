@@ -21,6 +21,7 @@ spec:
         - "--mtu=1400"
         - "--host=unix:///var/run/docker.sock"
         - "--host=tcp://0.0.0.0:2375"
+        - "--tls=false"
       volumeMounts:
         - name: dind-storage
           mountPath: /var/lib/docker
