@@ -76,13 +76,7 @@ def _is_plain_math_question(question: str) -> bool:
     )
 
 
-def _quick_fact_sheet_lines(  # noqa: C901
-    question: str,
-    summary_lines: list[str],
-    kb_lines: list[str],
-    *,
-    limit: int,
-) -> list[str]:
+def _quick_fact_sheet_lines(question: str, summary_lines: list[str], kb_lines: list[str], *, limit: int) -> list[str]:  # noqa: C901
     tokens = {
         token
         for token in re.findall(r"[a-z0-9][a-z0-9_-]{2,}", question.lower())

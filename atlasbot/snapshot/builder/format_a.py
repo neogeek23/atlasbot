@@ -470,7 +470,9 @@ def _append_pvc_usage(lines: list[str], summary: dict[str, Any]) -> None:
         return
     parts = []
     for entry in pvc_usage:
-        metric = entry.get("metric") if isinstance(entry, dict) else {}
+        if not isinstance(entry, dict):
+            continue
+        metric = entry.get("metric") if isinstance(entry.get("metric"), dict) else {}
         namespace = metric.get("namespace")
         pvc = metric.get("persistentvolumeclaim")
         value = entry.get("value")
@@ -478,8 +480,6 @@ def _append_pvc_usage(lines: list[str], summary: dict[str, Any]) -> None:
             parts.append(f"{namespace}/{pvc}={_format_float(value)}%")
     if parts:
         lines.append("pvc_usage_top: " + "; ".join(parts))
-
-
 def _append_root_disk_headroom(lines: list[str], summary: dict[str, Any]) -> None:
     headroom = summary.get("root_disk_low_headroom")
     if not isinstance(headroom, list) or not headroom:

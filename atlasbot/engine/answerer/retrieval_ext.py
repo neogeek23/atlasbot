@@ -32,13 +32,7 @@ def _metric_key_tokens(summary_lines: list[str]) -> set[str]:
     return tokens
 
 
-async def _select_best_candidate(
-    call_llm: Callable[..., Any],
-    question: str,
-    candidates: list[str],
-    plan: ModePlan,
-    tag: str,
-) -> int:
+async def _select_best_candidate(call_llm: Callable[..., Any], question: str, candidates: list[str], plan: ModePlan, tag: str) -> int:
     if len(candidates) <= 1:
         return 0
     prompt = (
@@ -82,13 +76,7 @@ def _collect_fact_candidates(selected: list[dict[str, Any]], limit: int) -> list
     return _dedupe_lines(lines, limit=limit)
 
 
-async def _select_best_list(
-    call_llm: Callable[..., Any],
-    question: str,
-    candidates: list[list[str]],
-    plan: ModePlan,
-    tag: str,
-) -> list[str]:
+async def _select_best_list(call_llm: Callable[..., Any], question: str, candidates: list[list[str]], plan: ModePlan, tag: str) -> list[str]:
     if not candidates:
         return []
     if len(candidates) == 1:
@@ -106,12 +94,7 @@ async def _select_best_list(
     return chosen
 
 
-async def _extract_fact_types(
-    call_llm: Callable[..., Any],
-    question: str,
-    keywords: list[str],
-    plan: ModePlan,
-) -> list[str]:
+async def _extract_fact_types(call_llm: Callable[..., Any], question: str, keywords: list[str], plan: ModePlan) -> list[str]:
     prompt = prompts.FACT_TYPES_PROMPT + "\nQuestion: " + question
     if keywords:
         prompt += "\nKeywords: " + ", ".join(keywords)
@@ -130,12 +113,7 @@ async def _extract_fact_types(
     return chosen[:10]
 
 
-async def _derive_signals(
-    call_llm: Callable[..., Any],
-    question: str,
-    fact_types: list[str],
-    plan: ModePlan,
-) -> list[str]:
+async def _derive_signals(call_llm: Callable[..., Any], question: str, fact_types: list[str], plan: ModePlan) -> list[str]:
     if not fact_types:
         return []
     prompt = prompts.SIGNAL_PROMPT.format(question=question, fact_types="; ".join(fact_types))
@@ -154,13 +132,7 @@ async def _derive_signals(
     return chosen[:12]
 
 
-async def _scan_chunk_for_signals(
-    call_llm: Callable[..., Any],
-    question: str,
-    signals: list[str],
-    chunk_lines: list[str],
-    plan: ModePlan,
-) -> list[str]:
+async def _scan_chunk_for_signals(call_llm: Callable[..., Any], question: str, signals: list[str], chunk_lines: list[str], plan: ModePlan) -> list[str]:
     if not signals or not chunk_lines:
         return []
     prompt = prompts.CHUNK_SCAN_PROMPT.format(
@@ -183,13 +155,7 @@ async def _scan_chunk_for_signals(
     return chosen[:15]
 
 
-async def _prune_metric_candidates(
-    call_llm: Callable[..., Any],
-    question: str,
-    candidates: list[str],
-    plan: ModePlan,
-    attempts: int,
-) -> list[str]:
+async def _prune_metric_candidates(call_llm: Callable[..., Any], question: str, candidates: list[str], plan: ModePlan, attempts: int) -> list[str]:
     if not candidates:
         return []
     prompt = prompts.FACT_PRUNE_PROMPT.format(question=question, candidates="\n".join(candidates), max_lines=6)
@@ -208,13 +174,7 @@ async def _prune_metric_candidates(
     return chosen[:6]
 
 
-async def _select_fact_lines(
-    call_llm: Callable[..., Any],
-    question: str,
-    candidates: list[str],
-    plan: ModePlan,
-    max_lines: int,
-) -> list[str]:
+async def _select_fact_lines(call_llm: Callable[..., Any], question: str, candidates: list[str], plan: ModePlan, max_lines: int) -> list[str]:
     if not candidates:
         return []
     prompt = prompts.FACT_PRUNE_PROMPT.format(question=question, candidates="\n".join(candidates), max_lines=max_lines)

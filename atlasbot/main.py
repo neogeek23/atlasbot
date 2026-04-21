@@ -49,14 +49,7 @@ async def main() -> None:
     queue = QueueManager(settings, handler)
     await queue.start()
 
-    async def answer_handler(
-        question: str,
-        mode: str,
-        history=None,
-        conversation_id=None,
-        snapshot_pin: bool | None = None,
-        observer=None,
-    ) -> AnswerResult:
+    async def answer_handler(question: str, mode: str, history=None, conversation_id=None, snapshot_pin: bool | None = None, observer=None) -> AnswerResult:
         if settings.queue_enabled:
             payload = await queue.submit(
                 {

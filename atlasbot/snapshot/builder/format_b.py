@@ -6,6 +6,25 @@ from .core_a import _VALUE_PAIR_LEN
 from .format_a import *
 
 
+def _append_namespace_metric_series(
+    lines: list[str],
+    label: str,
+    entries: list[Any],
+    formatter: Any,
+) -> None:
+    parts = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        metric = entry.get("metric") if isinstance(entry.get("metric"), dict) else {}
+        namespace = metric.get("namespace")
+        value = entry.get("value")
+        if namespace:
+            parts.append(f"{namespace}={formatter(value)}")
+    if parts:
+        lines.append(f"{label}: " + "; ".join(parts))
+
+
 def _append_longhorn(lines: list[str], summary: dict[str, Any]) -> None:  # noqa: C901
     longhorn = summary.get("longhorn") if isinstance(summary.get("longhorn"), dict) else {}
     if not longhorn:
@@ -52,78 +71,24 @@ def _append_namespace_usage(lines: list[str], summary: dict[str, Any]) -> None:
     metrics = summary.get("metrics") if isinstance(summary.get("metrics"), dict) else {}
     cpu_top = metrics.get("namespace_cpu_top") if isinstance(metrics.get("namespace_cpu_top"), list) else []
     mem_top = metrics.get("namespace_mem_top") if isinstance(metrics.get("namespace_mem_top"), list) else []
-    if cpu_top:
-        parts = []
-        for entry in cpu_top:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
-            namespace = metric.get("namespace")
-            value = entry.get("value")
-            if namespace:
-                parts.append(f"{namespace}={_format_float(value)}")
-        if parts:
-            lines.append("namespace_cpu_top: " + "; ".join(parts))
-    if mem_top:
-        parts = []
-        for entry in mem_top:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
-            namespace = metric.get("namespace")
-            value = entry.get("value")
-            if namespace:
-                parts.append(f"{namespace}={_format_bytes(value)}")
-        if parts:
-            lines.append("namespace_mem_top: " + "; ".join(parts))
+    _append_namespace_metric_series(lines, "namespace_cpu_top", cpu_top, _format_float)
+    _append_namespace_metric_series(lines, "namespace_mem_top", mem_top, _format_bytes)
 
 
 def _append_namespace_requests(lines: list[str], summary: dict[str, Any]) -> None:
     metrics = summary.get("metrics") if isinstance(summary.get("metrics"), dict) else {}
     cpu_req = metrics.get("namespace_cpu_requests_top") if isinstance(metrics.get("namespace_cpu_requests_top"), list) else []
     mem_req = metrics.get("namespace_mem_requests_top") if isinstance(metrics.get("namespace_mem_requests_top"), list) else []
-    if cpu_req:
-        parts = []
-        for entry in cpu_req:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
-            namespace = metric.get("namespace")
-            value = entry.get("value")
-            if namespace:
-                parts.append(f"{namespace}={_format_float(value)}")
-        if parts:
-            lines.append("namespace_cpu_requests_top: " + "; ".join(parts))
-    if mem_req:
-        parts = []
-        for entry in mem_req:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
-            namespace = metric.get("namespace")
-            value = entry.get("value")
-            if namespace:
-                parts.append(f"{namespace}={_format_bytes(value)}")
-        if parts:
-            lines.append("namespace_mem_requests_top: " + "; ".join(parts))
+    _append_namespace_metric_series(lines, "namespace_cpu_requests_top", cpu_req, _format_float)
+    _append_namespace_metric_series(lines, "namespace_mem_requests_top", mem_req, _format_bytes)
 
 
 def _append_namespace_io_net(lines: list[str], summary: dict[str, Any]) -> None:
     metrics = summary.get("metrics") if isinstance(summary.get("metrics"), dict) else {}
     net_top = metrics.get("namespace_net_top") if isinstance(metrics.get("namespace_net_top"), list) else []
     io_top = metrics.get("namespace_io_top") if isinstance(metrics.get("namespace_io_top"), list) else []
-    if net_top:
-        parts = []
-        for entry in net_top:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
-            namespace = metric.get("namespace")
-            value = entry.get("value")
-            if namespace:
-                parts.append(f"{namespace}={_format_rate_bytes(value)}")
-        if parts:
-            lines.append("namespace_net_top: " + "; ".join(parts))
-    if io_top:
-        parts = []
-        for entry in io_top:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
-            namespace = metric.get("namespace")
-            value = entry.get("value")
-            if namespace:
-                parts.append(f"{namespace}={_format_rate_bytes(value)}")
-        if parts:
-            lines.append("namespace_io_top: " + "; ".join(parts))
+    _append_namespace_metric_series(lines, "namespace_net_top", net_top, _format_rate_bytes)
+    _append_namespace_metric_series(lines, "namespace_io_top", io_top, _format_rate_bytes)
 
 
 def _append_pod_usage(lines: list[str], summary: dict[str, Any]) -> None:  # noqa: C901
@@ -143,7 +108,9 @@ def _append_pod_usage(lines: list[str], summary: dict[str, Any]) -> None:  # noq
     if cpu_top:
         parts = []
         for entry in cpu_top:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
+            if not isinstance(entry, dict):
+                continue
+            metric = entry.get("metric") if isinstance(entry.get("metric"), dict) else {}
             namespace = metric.get("namespace")
             pod = metric.get("pod")
             value = entry.get("value")
@@ -154,7 +121,9 @@ def _append_pod_usage(lines: list[str], summary: dict[str, Any]) -> None:  # noq
     if cpu_top_node:
         parts = []
         for entry in cpu_top_node:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
+            if not isinstance(entry, dict):
+                continue
+            metric = entry.get("metric") if isinstance(entry.get("metric"), dict) else {}
             namespace = metric.get("namespace")
             pod = metric.get("pod")
             node = metric.get("node")
@@ -166,7 +135,9 @@ def _append_pod_usage(lines: list[str], summary: dict[str, Any]) -> None:  # noq
     if mem_top:
         parts = []
         for entry in mem_top:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
+            if not isinstance(entry, dict):
+                continue
+            metric = entry.get("metric") if isinstance(entry.get("metric"), dict) else {}
             namespace = metric.get("namespace")
             pod = metric.get("pod")
             value = entry.get("value")
@@ -177,7 +148,9 @@ def _append_pod_usage(lines: list[str], summary: dict[str, Any]) -> None:  # noq
     if mem_top_node:
         parts = []
         for entry in mem_top_node:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
+            if not isinstance(entry, dict):
+                continue
+            metric = entry.get("metric") if isinstance(entry.get("metric"), dict) else {}
             namespace = metric.get("namespace")
             pod = metric.get("pod")
             node = metric.get("node")
@@ -230,7 +203,9 @@ def _append_job_failures(lines: list[str], summary: dict[str, Any]) -> None:
         return
     parts = []
     for entry in failures:
-        metric = entry.get("metric") if isinstance(entry, dict) else {}
+        if not isinstance(entry, dict):
+            continue
+        metric = entry.get("metric") if isinstance(entry.get("metric"), dict) else {}
         namespace = metric.get("namespace")
         job_name = metric.get("job_name") or metric.get("job")
         value = entry.get("value")
@@ -323,7 +298,9 @@ def _append_postgres(lines: list[str], summary: dict[str, Any]) -> None:
     if isinstance(by_db, list) and by_db:
         parts = []
         for entry in by_db:
-            metric = entry.get("metric") if isinstance(entry, dict) else {}
+            if not isinstance(entry, dict):
+                continue
+            metric = entry.get("metric") if isinstance(entry.get("metric"), dict) else {}
             value = entry.get("value")
             if isinstance(value, list) and len(value) >= _VALUE_PAIR_LEN:
                 value = value[1]

@@ -15,32 +15,7 @@ from .retrieval import *
 from .spine import *
 
 
-async def finalize_answer(  # noqa: C901
-    *,
-    engine: Any,
-    call_llm: Callable[..., Any],
-    normalized: str,
-    subanswers: list[str],
-    context: str,
-    classify: dict[str, Any],
-    plan: ModePlan,
-    summary: dict[str, Any],
-    summary_lines: list[str],
-    metric_facts: list[str],
-    key_facts: list[str],
-    facts_used: list[str],
-    allowed_nodes: list[str],
-    allowed_namespaces: list[str],
-    runbook_paths: list[str],
-    lowered_question: str,
-    force_metric: bool,
-    keyword_tokens: list[str],
-    question_tokens: list[str],
-    snapshot_context: str,
-    observer: Callable[[str, str], None] | None,
-    mode: str,
-    metric_keys: list[str] | None = None,
-) -> tuple[str, AnswerScores, list[ClaimItem]]:
+async def finalize_answer(*, engine: Any, call_llm: Callable[..., Any], normalized: str, subanswers: list[str], context: str, classify: dict[str, Any], plan: ModePlan, summary: dict[str, Any], summary_lines: list[str], metric_facts: list[str], key_facts: list[str], facts_used: list[str], allowed_nodes: list[str], allowed_namespaces: list[str], runbook_paths: list[str], lowered_question: str, force_metric: bool, keyword_tokens: list[str], question_tokens: list[str], snapshot_context: str, observer: Callable[[str, str], None] | None, mode: str, metric_keys: list[str] | None = None) -> tuple[str, AnswerScores, list[ClaimItem]]:  # noqa: C901
     """Synthesize and post-process the final answer."""
 
     reply = await engine._synthesize_answer(normalized, subanswers, context, classify, plan, call_llm)

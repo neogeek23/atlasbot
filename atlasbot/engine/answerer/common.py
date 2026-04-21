@@ -38,17 +38,7 @@ def _strip_followup_meta(reply: str) -> str:
     return cleaned
 
 
-def _build_meta(
-    mode: str,
-    call_count: int,
-    call_cap: int,
-    limit_hit: bool,
-    time_budget_hit: bool,
-    time_budget_sec: float,
-    classify: dict[str, Any],
-    tool_hint: dict[str, Any] | None,
-    started: float,
-) -> dict[str, Any]:
+def _build_meta(mode: str, call_count: int, call_cap: int, limit_hit: bool, time_budget_hit: bool, time_budget_sec: float, classify: dict[str, Any], tool_hint: dict[str, Any] | None, started: float) -> dict[str, Any]:
     return {
         "mode": mode,
         "llm_calls": call_count,
@@ -214,13 +204,7 @@ def _build_chunk_groups(chunks: list[dict[str, Any]], group_size: int) -> list[l
     return groups
 
 
-async def _score_chunks(
-    call_llm: Callable[..., Any],
-    chunks: list[dict[str, Any]],
-    question: str,
-    sub_questions: list[str],
-    plan: ModePlan,
-) -> dict[str, float]:
+async def _score_chunks(call_llm: Callable[..., Any], chunks: list[dict[str, Any]], question: str, sub_questions: list[str], plan: ModePlan) -> dict[str, float]:
     scores: dict[str, float] = {chunk["id"]: 0.0 for chunk in chunks}
     if not chunks:
         return scores
@@ -238,11 +222,7 @@ async def _score_chunks(
     return await _score_groups_parallel(call_llm, groups, ctx)
 
 
-async def _score_groups_serial(
-    call_llm: Callable[..., Any],
-    groups: list[list[dict[str, Any]]],
-    ctx: ScoreContext,
-) -> dict[str, float]:
+async def _score_groups_serial(call_llm: Callable[..., Any], groups: list[list[dict[str, Any]]], ctx: ScoreContext) -> dict[str, float]:
     scores: dict[str, float] = {}
     for grp in groups:
         runs = [await _score_chunk_group(call_llm, grp, ctx.question, ctx.sub_questions) for _ in range(ctx.retries)]
@@ -254,11 +234,7 @@ async def _score_groups_serial(
     return scores
 
 
-async def _score_groups_parallel(
-    call_llm: Callable[..., Any],
-    groups: list[list[dict[str, Any]]],
-    ctx: ScoreContext,
-) -> dict[str, float]:
+async def _score_groups_parallel(call_llm: Callable[..., Any], groups: list[list[dict[str, Any]]], ctx: ScoreContext) -> dict[str, float]:
     coros: list[Awaitable[tuple[int, dict[str, float]]]] = []
     for idx, grp in enumerate(groups):
         for _ in range(ctx.retries):
@@ -278,12 +254,7 @@ async def _score_groups_parallel(
     return scores
 
 
-async def _score_chunk_group(
-    call_llm: Callable[..., Any],
-    group: list[dict[str, Any]],
-    question: str,
-    sub_questions: list[str],
-) -> dict[str, float]:
+async def _score_chunk_group(call_llm: Callable[..., Any], group: list[dict[str, Any]], question: str, sub_questions: list[str]) -> dict[str, float]:
     prompt = (
         prompts.CHUNK_SCORE_PROMPT
         + "\nQuestion: "
@@ -310,13 +281,7 @@ async def _score_chunk_group(
     return scored
 
 
-async def _score_chunk_group_run(
-    call_llm: Callable[..., Any],
-    idx: int,
-    group: list[dict[str, Any]],
-    question: str,
-    sub_questions: list[str],
-) -> tuple[int, dict[str, float]]:
+async def _score_chunk_group_run(call_llm: Callable[..., Any], idx: int, group: list[dict[str, Any]], question: str, sub_questions: list[str]) -> tuple[int, dict[str, float]]:
     return idx, await _score_chunk_group(call_llm, group, question, sub_questions)
 
 
@@ -332,12 +297,7 @@ def _merge_score_runs(runs: list[dict[str, float]]) -> dict[str, float]:
     return {key: totals[key] / counts[key] for key in totals}
 
 
-async def _select_best_score_run(
-    call_llm: Callable[..., Any],
-    group: list[dict[str, Any]],
-    runs: list[dict[str, float]],
-    ctx: ScoreContext,
-) -> dict[str, float]:
+async def _select_best_score_run(call_llm: Callable[..., Any], group: list[dict[str, Any]], runs: list[dict[str, float]], ctx: ScoreContext) -> dict[str, float]:
     if not runs:
         return {}
     prompt = (
@@ -364,11 +324,7 @@ async def _select_best_score_run(
     return runs[idx]
 
 
-def _keyword_hits(
-    ranked: list[dict[str, Any]],
-    head: dict[str, Any],
-    keywords: list[str] | None,
-) -> list[dict[str, Any]]:
+def _keyword_hits(ranked: list[dict[str, Any]], head: dict[str, Any], keywords: list[str] | None) -> list[dict[str, Any]]:
     if not keywords:
         return []
     lowered = [kw.lower() for kw in keywords if isinstance(kw, str) and kw.strip()]
@@ -384,13 +340,7 @@ def _keyword_hits(
     return hits
 
 
-def _select_chunks(
-    chunks: list[dict[str, Any]],
-    scores: dict[str, float],
-    plan: ModePlan,
-    keywords: list[str] | None = None,
-    must_ids: list[str] | None = None,
-) -> list[dict[str, Any]]:
+def _select_chunks(chunks: list[dict[str, Any]], scores: dict[str, float], plan: ModePlan, keywords: list[str] | None = None, must_ids: list[str] | None = None) -> list[dict[str, Any]]:
     if not chunks:
         return []
     ranked = sorted(chunks, key=lambda item: scores.get(item["id"], 0.0), reverse=True)
@@ -403,12 +353,7 @@ def _select_chunks(
     return selected
 
 
-def _append_must_chunks(
-    chunks: list[dict[str, Any]],
-    selected: list[dict[str, Any]],
-    must_ids: list[str] | None,
-    limit: int,
-) -> bool:
+def _append_must_chunks(chunks: list[dict[str, Any]], selected: list[dict[str, Any]], must_ids: list[str] | None, limit: int) -> bool:
     if not must_ids:
         return False
     id_map = {item["id"]: item for item in chunks}
@@ -421,12 +366,7 @@ def _append_must_chunks(
     return False
 
 
-def _append_keyword_chunks(
-    ranked: list[dict[str, Any]],
-    selected: list[dict[str, Any]],
-    keywords: list[str] | None,
-    limit: int,
-) -> bool:
+def _append_keyword_chunks(ranked: list[dict[str, Any]], selected: list[dict[str, Any]], keywords: list[str] | None, limit: int) -> bool:
     if not ranked:
         return False
     head = ranked[0]
@@ -438,11 +378,7 @@ def _append_keyword_chunks(
     return False
 
 
-def _append_ranked_chunks(
-    ranked: list[dict[str, Any]],
-    selected: list[dict[str, Any]],
-    limit: int,
-) -> None:
+def _append_ranked_chunks(ranked: list[dict[str, Any]], selected: list[dict[str, Any]], limit: int) -> None:
     for item in ranked:
         if len(selected) >= limit:
             break

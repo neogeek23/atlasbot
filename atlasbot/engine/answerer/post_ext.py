@@ -74,12 +74,7 @@ def _needs_focus_fix(question: str, reply: str, classify: dict[str, Any]) -> boo
     return any(marker in reply.lower() for marker in extra_markers)
 
 
-def _extract_keywords(
-    raw_question: str,
-    normalized: str,
-    sub_questions: list[str],
-    keywords: list[Any] | None,
-) -> list[str]:
+def _extract_keywords(raw_question: str, normalized: str, sub_questions: list[str], keywords: list[Any] | None) -> list[str]:
     stopwords = {
         "the",
         "and",
@@ -211,13 +206,10 @@ def _resolve_path(data: Any, path: str) -> Any | None:
         else:
             return None
         if index is not None:
-            try:
-                idx = int(index)
-                if isinstance(cursor, list) and 0 <= idx < len(cursor):
-                    cursor = cursor[idx]
-                else:
-                    return None
-            except ValueError:
+            idx = int(index)
+            if isinstance(cursor, list) and 0 <= idx < len(cursor):
+                cursor = cursor[idx]
+            else:
                 return None
     return cursor
 

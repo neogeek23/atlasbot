@@ -150,11 +150,7 @@ def _merge_cluster_summary(snapshot: dict[str, Any], summary: dict[str, Any]) ->
     )
 
 
-def _merge_cluster_fields(
-    summary: dict[str, Any],
-    cluster_summary: dict[str, Any],
-    field_types: dict[str, type],
-) -> None:
+def _merge_cluster_fields(summary: dict[str, Any], cluster_summary: dict[str, Any], field_types: dict[str, type]) -> None:
     for key, expected in field_types.items():
         value = cluster_summary.get(key)
         if isinstance(value, expected):
@@ -249,10 +245,7 @@ def _build_hardware_by_node(nodes_detail: list[dict[str, Any]]) -> dict[str, Any
     return {"hardware_by_node": mapping} if mapping else {}
 
 
-def _build_hardware_usage(  # noqa: C901
-    metrics: dict[str, Any],
-    hardware_by_node: dict[str, Any] | None,
-) -> dict[str, Any]:
+def _build_hardware_usage(metrics: dict[str, Any], hardware_by_node: dict[str, Any] | None) -> dict[str, Any]:  # noqa: C901
     if not isinstance(hardware_by_node, dict) or not hardware_by_node:
         return {}
     node_load = metrics.get("node_load") if isinstance(metrics.get("node_load"), list) else []

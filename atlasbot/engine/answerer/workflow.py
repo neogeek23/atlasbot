@@ -23,16 +23,7 @@ from .retrieval_ext import *
 from .spine import *
 from .workflow_post import finalize_answer
 
-async def run_answer(  # noqa: C901
-    engine: Any,
-    question: str,
-    *,
-    mode: str,
-    history: list[dict[str, str]] | None = None,
-    observer: Callable[[str, str], None] | None = None,
-    conversation_id: str | None = None,
-    snapshot_pin: bool | None = None,
-) -> AnswerResult:
+async def run_answer(engine: Any, question: str, *, mode: str, history: list[dict[str, str]] | None = None, observer: Callable[[str, str], None] | None = None, conversation_id: str | None = None, snapshot_pin: bool | None = None) -> AnswerResult:  # noqa: C901
     """Answer a question using the staged reasoning pipeline."""
 
     settings = engine._settings
@@ -69,14 +60,7 @@ async def run_answer(  # noqa: C901
         "evidence_fix",
     }
 
-    async def call_llm(
-        system: str,
-        prompt: str,
-        *,
-        context: str | None = None,
-        model: str | None = None,
-        tag: str = "",
-    ) -> str:
+    async def call_llm(system: str, prompt: str, *, context: str | None = None, model: str | None = None, tag: str = "") -> str:
         nonlocal call_count, limit_hit, time_budget_hit
         if not limitless and call_count >= call_cap:
             limit_hit = True

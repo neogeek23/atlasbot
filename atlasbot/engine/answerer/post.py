@@ -59,10 +59,7 @@ def _needs_evidence_guard(reply: str, facts: list[str]) -> bool:
     return any(term in lower_reply for term in arch_terms) and not any(term in fact_text for term in arch_terms)
 
 
-async def _contradiction_decision(
-    ctx: ContradictionContext,
-    attempts: int = 1,
-) -> dict[str, Any]:
+async def _contradiction_decision(ctx: ContradictionContext, attempts: int = 1) -> dict[str, Any]:
     best = {"use_facts": True, "confidence": 50}
     facts_block = "\n".join(ctx.facts[:12])
     for idx in range(max(1, attempts)):
@@ -256,12 +253,7 @@ def _expand_tokens(tokens: list[str]) -> list[str]:
     return expanded
 
 
-def _ensure_token_coverage(
-    lines: list[str],
-    tokens: list[str],
-    summary_lines: list[str],
-    max_add: int = 4,
-) -> list[str]:
+def _ensure_token_coverage(lines: list[str], tokens: list[str], summary_lines: list[str], max_add: int = 4) -> list[str]:
     if not lines or not tokens or not summary_lines:
         return lines
     hay = " ".join(lines).lower()

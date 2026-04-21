@@ -31,29 +31,14 @@ class AnswerEngine:
       post-processing helpers stay split across smaller modules.
     """
 
-    def __init__(
-        self,
-        settings: Settings,
-        llm: LLMClient,
-        kb: KnowledgeBase,
-        snapshot: SnapshotProvider,
-    ) -> None:
+    def __init__(self, settings: Settings, llm: LLMClient, kb: KnowledgeBase, snapshot: SnapshotProvider) -> None:
         self._settings = settings
         self._llm = llm
         self._kb = kb
         self._snapshot = snapshot
         self._store = ClaimStore(settings.state_db_path, settings.conversation_ttl_sec)
 
-    async def answer(
-        self,
-        question: str,
-        *,
-        mode: str,
-        history: list[dict[str, str]] | None = None,
-        observer: Callable[[str, str], None] | None = None,
-        conversation_id: str | None = None,
-        snapshot_pin: bool | None = None,
-    ) -> AnswerResult:
+    async def answer(self, question: str, *, mode: str, history: list[dict[str, str]] | None = None, observer: Callable[[str, str], None] | None = None, conversation_id: str | None = None, snapshot_pin: bool | None = None) -> AnswerResult:
         """Answer a question by delegating to the staged workflow."""
 
         return await run_answer(
@@ -71,15 +56,7 @@ class AnswerEngine:
         reply = await self._llm.chat(messages, model=self._settings.ollama_model)
         return AnswerResult(reply, _default_scores(), {"mode": "stock"})
 
-    async def _synthesize_answer(
-        self,
-        question: str,
-        subanswers: list[str],
-        context: str,
-        classify: dict[str, Any],
-        plan: ModePlan,
-        call_llm: Callable[..., Any],
-    ) -> str:
+    async def _synthesize_answer(self, question: str, subanswers: list[str], context: str, classify: dict[str, Any], plan: ModePlan, call_llm: Callable[..., Any]) -> str:
         style_hint = _style_hint(classify)
         if not subanswers:
             prompt = (
@@ -148,13 +125,7 @@ class AnswerEngine:
             return drafts[idx]
         return drafts[0]
 
-    async def _score_answer(
-        self,
-        question: str,
-        reply: str,
-        plan: ModePlan,
-        call_llm: Callable[..., Any],
-    ) -> AnswerScores:
+    async def _score_answer(self, question: str, reply: str, plan: ModePlan, call_llm: Callable[..., Any]) -> AnswerScores:
         if not plan.use_scores:
             return _default_scores()
         prompt = prompts.SCORE_PROMPT + "\nQuestion: " + question + "\nAnswer: " + reply
@@ -162,14 +133,7 @@ class AnswerEngine:
         data = _parse_json_block(raw, fallback={})
         return _scores_from_json(data)
 
-    async def _extract_claims(
-        self,
-        question: str,
-        reply: str,
-        summary: dict[str, Any],
-        facts_used: list[str],
-        call_llm: Callable[..., Any],
-    ) -> list[ClaimItem]:
+    async def _extract_claims(self, question: str, reply: str, summary: dict[str, Any], facts_used: list[str], call_llm: Callable[..., Any]) -> list[ClaimItem]:
         if not reply or not summary:
             return []
         summary_json = _json_excerpt(summary)
@@ -208,27 +172,13 @@ class AnswerEngine:
                     claims.append(ClaimItem(id=claim_id, claim=claim_text, evidence=evidence_items))
         return claims
 
-    async def _dedup_reply(
-        self,
-        reply: str,
-        plan: ModePlan,
-        call_llm: Callable[..., Any],
-        tag: str,
-    ) -> str:
+    async def _dedup_reply(self, reply: str, plan: ModePlan, call_llm: Callable[..., Any], tag: str) -> str:
         if not _needs_dedup(reply):
             return reply
         dedup_prompt = prompts.DEDUP_PROMPT + "\nDraft: " + reply
         return await call_llm(prompts.DEDUP_SYSTEM, dedup_prompt, model=plan.fast_model, tag=tag)
 
-    async def _answer_followup(  # noqa: C901
-        self,
-        question: str,
-        state: ConversationState,
-        summary: dict[str, Any],
-        classify: dict[str, Any],  # noqa: ARG002
-        plan: ModePlan,
-        call_llm: Callable[..., Any],
-    ) -> str:
+    async def _answer_followup(self, question: str, state: ConversationState, summary: dict[str, Any], classify: dict[str, Any], plan: ModePlan, call_llm: Callable[..., Any]) -> str:  # noqa: C901, ARG002
         claim_ids = await self._select_claims(question, state.claims, plan, call_llm)
         selected = [claim for claim in state.claims if claim.id in claim_ids] if claim_ids else state.claims[:2]
         evidence_lines = []
@@ -284,13 +234,7 @@ class AnswerEngine:
         reply = _strip_followup_meta(reply)
         return reply
 
-    async def _select_claims(
-        self,
-        question: str,
-        claims: list[ClaimItem],
-        plan: ModePlan,
-        call_llm: Callable[..., Any],
-    ) -> list[str]:
+    async def _select_claims(self, question: str, claims: list[ClaimItem], plan: ModePlan, call_llm: Callable[..., Any]) -> list[str]:
         if not claims:
             return []
         claims_brief = [{"id": claim.id, "claim": claim.claim} for claim in claims]
@@ -308,14 +252,7 @@ class AnswerEngine:
         state_payload = self._store.get(conversation_id)
         return _state_from_payload(state_payload) if state_payload else None
 
-    def _store_state(
-        self,
-        conversation_id: str,
-        claims: list[ClaimItem],
-        summary: dict[str, Any],
-        snapshot: dict[str, Any] | None,
-        pin_snapshot: bool,
-    ) -> None:
+    def _store_state(self, conversation_id: str, claims: list[ClaimItem], summary: dict[str, Any], snapshot: dict[str, Any] | None, pin_snapshot: bool) -> None:
         snapshot_id = _snapshot_id(summary)
         pinned_snapshot = snapshot if pin_snapshot else None
         payload = {

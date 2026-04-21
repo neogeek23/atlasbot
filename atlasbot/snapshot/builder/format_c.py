@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .core_a import PVC_USAGE_CRITICAL
 from .format_b import *
 def _append_signals(lines: list[str], summary: dict[str, Any]) -> None:
     signals = summary.get("signals") if isinstance(summary.get("signals"), list) else []
