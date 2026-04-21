@@ -1498,7 +1498,6 @@ def test_run_answer_empty_stock_and_budget_paths(monkeypatch: pytest.MonkeyPatch
 
         def _get_state(self, conversation_id: str | None) -> None:
             del conversation_id
-            return None
 
     engine = MinimalEngine()
     empty = asyncio.run(answer_workflow.run_answer(engine, "   ", mode="custom"))
@@ -1577,7 +1576,6 @@ def test_run_answer_custom_orchestration_edges(monkeypatch: pytest.MonkeyPatch) 
 
         def _get_state(self, conversation_id: str | None) -> None:
             del conversation_id
-            return None
 
         def _store_state(self, conversation_id: str, claims: list[ClaimItem], summary_arg: dict[str, Any], snapshot: dict[str, Any], pin_snapshot: bool) -> None:
             assert conversation_id == "conv"
@@ -1703,7 +1701,6 @@ def test_run_answer_factsheet_and_spine_shortcuts(monkeypatch: pytest.MonkeyPatc
 
         def _get_state(self, conversation_id: str | None) -> None:
             del conversation_id
-            return None
 
     monkeypatch.setattr(answer_workflow, "build_summary", lambda _snapshot: {"nodes": {"total": 2, "ready": 1, "not_ready": 1}})
     monkeypatch.setattr(answer_workflow, "_summary_lines", lambda _snapshot: ["nodes_total:2,ready=1,not_ready=1", "namespace_cpu_top: synapse=95"])
