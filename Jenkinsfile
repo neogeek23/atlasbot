@@ -316,7 +316,7 @@ PY
           echo "Build complete for ${envFile.SEMVER}"
         }
       }
-      archiveArtifacts artifacts: 'build/*', allowEmptyArchive: true
+      archiveArtifacts artifacts: 'build/**', allowEmptyArchive: true, fingerprint: true
     }
   }
 }
