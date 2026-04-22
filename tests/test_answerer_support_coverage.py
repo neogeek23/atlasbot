@@ -1,4 +1,4 @@
-"""Targeted coverage tests for Atlasbot's split helper modules."""
+"""Targeted coverage tests for Atlasbot's answerer support modules."""
 
 from __future__ import annotations
 
