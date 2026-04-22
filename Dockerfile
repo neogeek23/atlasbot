@@ -11,6 +11,9 @@ COPY pyproject.toml /app/pyproject.toml
 RUN pip install --no-cache-dir --retries 10 -r /app/requirements.txt
 
 COPY atlasbot /app/atlasbot
+RUN addgroup --system atlasbot && \
+    adduser --system --ingroup atlasbot --home /app atlasbot && \
+    chown -R atlasbot:atlasbot /app
 
 FROM base AS test
 COPY requirements-dev.txt /app/requirements-dev.txt
@@ -21,4 +24,5 @@ COPY scripts /app/scripts
 
 FROM base AS runtime
 EXPOSE 8090
+USER atlasbot
 CMD ["python", "-m", "atlasbot.main"]
