@@ -105,7 +105,7 @@ spec:
             mkdir -p build
             args=(
               "-Dsonar.host.url=${SONARQUBE_HOST_URL}"
-              "-Dsonar.token=${SONARQUBE_TOKEN}"
+              "-Dsonar.login=${SONARQUBE_TOKEN}"
               "-Dsonar.projectKey=${SONARQUBE_PROJECT_KEY}"
               "-Dsonar.projectName=${SONARQUBE_PROJECT_KEY}"
               "-Dsonar.sources=."
