@@ -7,6 +7,7 @@ apiVersion: v1
 kind: Pod
 spec:
   nodeSelector:
+    hardware: rpi5
     kubernetes.io/arch: arm64
     node-role.kubernetes.io/worker: "true"
   affinity:
